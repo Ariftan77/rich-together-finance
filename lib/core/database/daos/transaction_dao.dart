@@ -564,6 +564,16 @@ class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDao
     return row.read(count) ?? 0;
   }
 
+  /// Count transactions across every profile (used for the founder feedback prompt)
+  Future<int> countTransactionsAllProfiles() async {
+    final count = transactions.id.count();
+    final query = selectOnly(transactions)
+      ..addColumns([count])
+      ..where(transactions.deletedAt.isNull());
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
+  }
+
   /// Count transactions created on or after [since] for a profile (used for churn analytics)
   Future<int> countTransactionsSince(int profileId, DateTime since) async {
     final count = transactions.id.count();

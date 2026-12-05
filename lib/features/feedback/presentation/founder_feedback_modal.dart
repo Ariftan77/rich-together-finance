@@ -8,19 +8,28 @@ import '../services/founder_feedback_service.dart';
 
 /// Shows the "Feedback from the Founder" modal bottom sheet.
 ///
-/// Call this once per session — the [FounderFeedbackService.shouldShowModal]
-/// gate ensures it only ever appears on the 3rd app open.
+/// Call this once per session — the [FounderFeedbackService.promptToShow]
+/// gate ensures it only appears on the 3rd app open and after 100 transactions.
 ///
 /// [isIndonesian] switches all copy to Bahasa Indonesia.
-void showFounderFeedbackModal(BuildContext context, {required bool isIndonesian}) {
-  AnalyticsService.trackFounderFeedbackShown();
+void showFounderFeedbackModal(
+  BuildContext context, {
+  required bool isIndonesian,
+  required FounderFeedbackTrigger trigger,
+}) {
+  if (trigger == FounderFeedbackTrigger.tx100) {
+    AnalyticsService.trackFounderFeedbackTx100Shown();
+  } else {
+    AnalyticsService.trackFounderFeedbackShown();
+  }
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     isDismissible: true,
     enableDrag: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => _FounderFeedbackSheet(isIndonesian: isIndonesian),
+    builder: (ctx) =>
+        _FounderFeedbackSheet(isIndonesian: isIndonesian, trigger: trigger),
   );
 }
 
@@ -30,8 +39,12 @@ void showFounderFeedbackModal(BuildContext context, {required bool isIndonesian}
 
 class _FounderFeedbackSheet extends StatefulWidget {
   final bool isIndonesian;
+  final FounderFeedbackTrigger trigger;
 
-  const _FounderFeedbackSheet({required this.isIndonesian});
+  const _FounderFeedbackSheet({
+    required this.isIndonesian,
+    required this.trigger,
+  });
 
   @override
   State<_FounderFeedbackSheet> createState() => _FounderFeedbackSheetState();
@@ -51,31 +64,32 @@ class _FounderFeedbackSheetState extends State<_FounderFeedbackSheet> {
 
   String get _body => widget.isIndonesian
       ? 'Hei, saya Arif — saya membangun Richer sendirian.\n\n'
-          'Saya ingin ngobrol 15 menit tentang bagaimana kamu menggunakan aplikasi ini. '
-          'Sebagai ucapan terima kasih, kamu akan mendapat akses premium seumur hidup saat diluncurkan.\n\n'
-          'Tinggalkan WhatsApp atau email kamu dan saya akan menghubungi dalam 24 jam.'
+          'Saya ingin mendengar masukan jujur dari kamu — apa yang kamu suka, '
+          'apa yang membingungkan, atau apa yang masih kurang. '
+          'Setiap pesan membantu saya memperbaiki aplikasi ini dan berkembang sebagai developer.'
       : 'Hi, I\'m Arif — I built Richer alone.\n\n'
-          'I\'d love to chat with you for 15 minutes about how you use the app. '
-          'As a thank you, you\'ll get lifetime premium access when it launches.\n\n'
-          'Drop your WhatsApp or email and I\'ll reach out within 24 hours.';
+          'I\'d love your honest feedback — what you like, what\'s confusing, '
+          'or what\'s missing. '
+          'Every message helps me improve the app and grow as a developer.';
 
-  String get _contactLabel =>
-      widget.isIndonesian ? 'WhatsApp atau email kamu' : 'Your WhatsApp or email';
+  String get _contactLabel => widget.isIndonesian
+      ? 'WhatsApp atau email kamu (opsional)'
+      : 'Your WhatsApp or email (optional)';
 
   String get _messageLabel => widget.isIndonesian
-      ? 'Ada yang ingin kamu sampaikan? (opsional)'
-      : 'Anything you\'d like to share (optional)';
+      ? 'Apa pendapatmu tentang Richer?'
+      : 'What do you think of Richer?';
 
   String get _submitLabel => widget.isIndonesian ? 'Kirim' : 'Send';
 
   String get _dismissLabel => widget.isIndonesian ? 'Nanti saja' : 'Maybe later';
 
   String get _successMessage => widget.isIndonesian
-      ? 'Terima kasih! Saya akan segera menghubungi 🙏'
-      : 'Thanks! I\'ll reach out soon 🙏';
+      ? 'Terima kasih atas masukannya! 🙏'
+      : 'Thank you for your feedback! 🙏';
 
   String get _validationMessage =>
-      widget.isIndonesian ? 'Mohon isi kontak kamu' : 'Please enter your contact';
+      widget.isIndonesian ? 'Mohon tulis masukan kamu' : 'Please write your feedback';
 
   // -------------------------------------------------------------------------
   // Helpers
@@ -133,8 +147,9 @@ class _FounderFeedbackSheetState extends State<_FounderFeedbackSheet> {
     setState(() => _submitting = true);
 
     FounderFeedbackService.submitFeedback(
-      contact: contact,
-      message: message.isEmpty ? null : message,
+      message: message,
+      contact: contact.isEmpty ? null : contact,
+      trigger: widget.trigger,
     );
 
     Navigator.of(context).pop();
@@ -259,25 +274,7 @@ class _FounderFeedbackSheetState extends State<_FounderFeedbackSheet> {
                 ),
                 const SizedBox(height: 24),
 
-                // Contact field
-                TextFormField(
-                  controller: _contactController,
-                  style: TextStyle(
-                    color: isLight ? const Color(0xFF1E293B) : Colors.white,
-                  ),
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: _fieldDecoration(_contactLabel, isLight: isLight),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return _validationMessage;
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-
-                // Message field (optional)
+                // Message field (required)
                 TextFormField(
                   controller: _messageController,
                   style: TextStyle(
@@ -287,6 +284,24 @@ class _FounderFeedbackSheetState extends State<_FounderFeedbackSheet> {
                   textInputAction: TextInputAction.newline,
                   maxLines: 3,
                   decoration: _fieldDecoration(_messageLabel, isLight: isLight),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return _validationMessage;
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                // Contact field (optional)
+                TextFormField(
+                  controller: _contactController,
+                  style: TextStyle(
+                    color: isLight ? const Color(0xFF1E293B) : Colors.white,
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.done,
+                  decoration: _fieldDecoration(_contactLabel, isLight: isLight),
                 ),
                 const SizedBox(height: 24),
 

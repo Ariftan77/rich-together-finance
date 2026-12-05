@@ -100,13 +100,20 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
 
     _loadFabTappedState();
 
-    // Show "Feedback from the Founder" modal on the 3rd app open — once ever.
+    // Show "Feedback from the Founder" modal on the 3rd app open, and once
+    // more after 100 transactions — each at most once ever.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final show = await FounderFeedbackService.shouldShowModal();
-      if (!show) return;
+      final trigger = await FounderFeedbackService.promptToShow(
+        ref.read(transactionDaoProvider).countTransactionsAllProfiles,
+      );
+      if (trigger == null) return;
       if (!mounted) return;
       final locale = ref.read(localeProvider);
-      showFounderFeedbackModal(context, isIndonesian: locale.languageCode == 'id');
+      showFounderFeedbackModal(
+        context,
+        isIndonesian: locale.languageCode == 'id',
+        trigger: trigger,
+      );
     });
 
     _triggerAutoBackup();

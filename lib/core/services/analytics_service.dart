@@ -188,6 +188,16 @@ class AnalyticsService {
     );
   }
 
+  /// Fired when the founder feedback modal is shown because the user reached
+  /// 100 transactions. Once-ever gated by [FounderFeedbackService].
+  static void trackFounderFeedbackTx100Shown() {
+    unawaited(
+      FirebaseAnalytics.instance
+          .logEvent(name: 'founder_feedback_tx100_shown')
+          .catchError((_) {}),
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Budget events
   // ---------------------------------------------------------------------------
