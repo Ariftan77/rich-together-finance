@@ -207,6 +207,12 @@ class DowSpendingChart extends ConsumerWidget {
                             reservedSize: 52,
                             getTitlesWidget: (value, meta) {
                               if (value == 0) return const SizedBox.shrink();
+                              // fl_chart also labels maxY; off-interval it
+                              // collides with the label just below.
+                              if (value == meta.max &&
+                                  value % meta.appliedInterval != 0) {
+                                return const SizedBox.shrink();
+                              }
                               return Text(
                                 _formatCompact(value, symbol: currencySymbol),
                                 style: TextStyle(

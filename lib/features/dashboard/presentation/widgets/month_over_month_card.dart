@@ -197,6 +197,13 @@ class MonthOverMonthCard extends ConsumerWidget {
 // ---------------------------------------------------------------------------
 
 /// Three evenly-spaced column header labels (right-aligned inside each cell).
+// Column widths as flex ratios (label : each value column) rather than a
+// fixed label width, so Indonesian labels and larger text sizes stay readable.
+const int _labelFlex = 4;
+const int _valueFlex = 3;
+// Same gap on every row keeps the columns aligned.
+const double _columnGap = 4;
+
 class _HeaderRow extends StatelessWidget {
   final String thisMonthLabel;
   final String lastMonthLabel;
@@ -213,14 +220,16 @@ class _HeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      spacing: _columnGap,
       children: [
-        // Spacer matching the row-label width
-        const SizedBox(width: 64),
+        // Spacer matching the row-label column
+        const Spacer(flex: _labelFlex),
         Expanded(
+          flex: _valueFlex,
           child: Text(
             thisMonthLabel,
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11,
@@ -230,10 +239,11 @@ class _HeaderRow extends StatelessWidget {
           ),
         ),
         Expanded(
+          flex: _valueFlex,
           child: Text(
             lastMonthLabel,
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11,
@@ -243,10 +253,11 @@ class _HeaderRow extends StatelessWidget {
           ),
         ),
         Expanded(
+          flex: _valueFlex,
           child: Text(
             lastYearLabel,
             textAlign: TextAlign.center,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11,
@@ -283,20 +294,22 @@ class _DataRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
+        spacing: _columnGap,
         children: [
-          SizedBox(
-            width: 64,
+          Expanded(
+            flex: _labelFlex,
             child: Text(
               label,
               style: TextStyle(
                 fontSize: 12,
                 color: labelColor,
               ),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           Expanded(
+            flex: _valueFlex,
             child: Text(
               thisMonthValue,
               textAlign: TextAlign.center,
@@ -310,6 +323,7 @@ class _DataRow extends StatelessWidget {
             ),
           ),
           Expanded(
+            flex: _valueFlex,
             child: Text(
               lastMonthValue,
               textAlign: TextAlign.center,
@@ -323,6 +337,7 @@ class _DataRow extends StatelessWidget {
             ),
           ),
           Expanded(
+            flex: _valueFlex,
             child: Text(
               lastYearValue,
               textAlign: TextAlign.center,
@@ -382,20 +397,22 @@ class _NetRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
+        spacing: _columnGap,
         children: [
-          SizedBox(
-            width: 64,
+          Expanded(
+            flex: _labelFlex,
             child: Text(
               label,
               style: TextStyle(
                 fontSize: 12,
                 color: labelColor,
               ),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           Expanded(
+            flex: _valueFlex,
             child: Text(
               _netText(thisMonthNet),
               textAlign: TextAlign.center,
@@ -409,6 +426,7 @@ class _NetRow extends StatelessWidget {
             ),
           ),
           Expanded(
+            flex: _valueFlex,
             child: Text(
               _netText(lastMonthNet),
               textAlign: TextAlign.center,
@@ -422,6 +440,7 @@ class _NetRow extends StatelessWidget {
             ),
           ),
           Expanded(
+            flex: _valueFlex,
             child: Text(
               _netText(lastYearNet),
               textAlign: TextAlign.center,

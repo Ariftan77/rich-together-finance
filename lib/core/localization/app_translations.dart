@@ -158,6 +158,10 @@ abstract class AppTranslations {
   String get settingsBaseCurrency;
   String get settingsShowDecimals;
   String get settingsCardShadow;
+  String get settingsTextSize;
+  String get settingsTextSizeStandard;
+  String get settingsTextSizeLarge;
+  String get settingsTextSizeExtraLarge;
   String get settingsHideCategoryIcon;
   String get settingsPremium;
 

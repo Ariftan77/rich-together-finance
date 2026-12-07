@@ -14,6 +14,7 @@ import 'features/splash/presentation/screens/splash_screen.dart';
 import 'shared/theme/app_theme.dart';
 import 'shared/theme/theme_provider_widget.dart';
 import 'core/providers/profile_provider.dart';
+import 'core/providers/text_size_provider.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/sync_service.dart';
 
@@ -67,11 +68,22 @@ void main() async {
     debugPrint('⚠️ Init error: $e');
   }
 
+  // Read the in-app text size before the first frame so text never jumps.
+  var textSize = AppTextSize.standard;
+  try {
+    textSize = await loadAppTextSize();
+  } catch (e) {
+    debugPrint('⚠️ Text size load error: $e');
+  }
+
   debugPrint('⏱️ [main] Total before runApp(): ${totalSw.elapsedMilliseconds}ms');
 
   runApp(
-    const ProviderScope(
-      child: RichTogetherApp(),
+    ProviderScope(
+      overrides: [
+        appTextSizeProvider.overrideWith((ref) => AppTextSizeNotifier(textSize)),
+      ],
+      child: const RichTogetherApp(),
     ),
   );
 }
@@ -84,6 +96,7 @@ class RichTogetherApp extends ConsumerWidget {
     // Watch the theme mode from settings
     final themeMode = ref.watch(themeModeProvider);
     final appThemeMode = ref.watch(appThemeModeProvider);
+    final textSize = ref.watch(appTextSizeProvider);
 
     return AppThemeProvider(
       themeMode: appThemeMode,
@@ -94,7 +107,16 @@ class RichTogetherApp extends ConsumerWidget {
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         home: const SplashScreen(),
-        builder: (context, child) => AppLockOverlay(child: child!),
+        // Applies the in-app text size to every route, dialog and sheet.
+        builder: (context, child) {
+          final mediaQuery = MediaQuery.of(context);
+          return MediaQuery(
+            data: mediaQuery.copyWith(
+              textScaler: effectiveTextScaler(mediaQuery.textScaler, textSize),
+            ),
+            child: AppLockOverlay(child: child!),
+          );
+        },
       ),
     );
   }

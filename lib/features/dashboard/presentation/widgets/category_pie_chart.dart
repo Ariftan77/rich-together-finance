@@ -485,6 +485,7 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         '${widget.currencySymbol} ${Formatters.formatCurrency(slice.amount, showDecimal: widget.showDecimal)}',
                         style: TextStyle(

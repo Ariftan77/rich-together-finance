@@ -1508,18 +1508,32 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                       ],
                     ),
                   ),
-                  Column(
+                  const SizedBox(width: 8),
+                  // Cap the amount column so the goal name keeps enough
+                  // width to wrap between words, not mid-word, at larger
+                  // text sizes. A very long target shrinks to fit instead.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                    ),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            Formatters.formatCurrency(item.goal.targetAmount,
-                                currency: item.goal.targetCurrency,
-                                showDecimal: showDecimal),
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                Formatters.formatCurrency(item.goal.targetAmount,
+                                    currency: item.goal.targetCurrency,
+                                    showDecimal: showDecimal),
+                                maxLines: 1,
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 4),
                           _buildCurrencyBadge(item.goal.targetCurrency.code),
@@ -1534,6 +1548,7 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                         ),
                       ),
                     ],
+                  ),
                   ),
                 ],
               ),

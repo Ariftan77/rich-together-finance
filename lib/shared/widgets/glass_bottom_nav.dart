@@ -105,17 +105,25 @@ class GlassBottomNav extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            item.label,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? AppColors.primaryGold
-                                  : inactiveColor,
-                              fontSize: 10,
-                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                          // Shrink-to-fit rather than ellipsis/clip: five
+                          // slots leave no room for long labels
+                          // ("Transactions", "Pengaturan") at larger text sizes.
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                item.label,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? AppColors.primaryGold
+                                      : inactiveColor,
+                                  fontSize: 10,
+                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                ),
+                                maxLines: 1,
+                              ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),

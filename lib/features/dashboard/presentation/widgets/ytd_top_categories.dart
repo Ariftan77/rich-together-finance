@@ -438,12 +438,15 @@ class _CategoryRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
 
-                // Percentage badge
+                // Percentage badge — width follows the text size so
+                // "34.6%" never wraps the "%" onto a second line.
                 SizedBox(
-                  width: 42,
+                  width: MediaQuery.textScalerOf(context).scale(42),
                   child: Text(
                     '${item.percentage.toStringAsFixed(1)}%',
                     textAlign: TextAlign.right,
+                    maxLines: 1,
+                    softWrap: false,
                     style: TextStyle(
                       color: isLight
                           ? const Color(0xFF94A3B8)

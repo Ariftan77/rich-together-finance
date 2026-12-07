@@ -138,6 +138,12 @@ class CashFlowChart extends ConsumerWidget {
                         showTitles: true,
                         reservedSize: 50,
                         getTitlesWidget: (value, meta) {
+                          // fl_chart also labels maxY; off-interval it
+                          // crowds the label just below (29M / 25M).
+                          if (value == meta.max &&
+                              value % meta.appliedInterval != 0) {
+                            return const SizedBox.shrink();
+                          }
                           return Text(
                             _formatCompact(value),
                             style: TextStyle(

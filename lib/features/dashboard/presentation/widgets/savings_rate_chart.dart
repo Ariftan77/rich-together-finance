@@ -274,6 +274,12 @@ class _SavingsRateChartState extends ConsumerState<SavingsRateChart> {
                         reservedSize: 42,
                         interval: yInterval,
                         getTitlesWidget: (value, meta) {
+                          // fl_chart also labels maxY; off-interval it
+                          // collides with the label just below (83% / 75%).
+                          if (value == meta.max &&
+                              value % meta.appliedInterval != 0) {
+                            return const SizedBox.shrink();
+                          }
                           return Text(
                             '${value.toStringAsFixed(0)}%',
                             style: TextStyle(

@@ -174,6 +174,10 @@ class AppTranslationsEn implements AppTranslations {
   @override String get settingsBaseCurrency => 'Base Currency';
   @override String get settingsShowDecimals => 'Show Decimals';
   @override String get settingsCardShadow => 'Card Shadow';
+  @override String get settingsTextSize => 'Text Size';
+  @override String get settingsTextSizeStandard => 'Default';
+  @override String get settingsTextSizeLarge => 'Large';
+  @override String get settingsTextSizeExtraLarge => 'Extra Large';
   @override String get settingsHideCategoryIcon => 'Hide Category Icon';
   @override String get settingsPremium => 'Premium';
 

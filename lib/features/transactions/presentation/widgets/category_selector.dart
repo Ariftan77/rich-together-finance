@@ -324,10 +324,13 @@ class _CategorySelectorState extends State<CategorySelector> {
   }
 
   Widget _buildGrid(BuildContext context, bool isLight, bool isDefault) {
+    // Four tiles leave ~70dp for the name; once text is enlarged, long words
+    // ("Transportation") would break mid-word, so drop to three columns.
+    final textEnlarged = MediaQuery.textScalerOf(context).scale(10) > 10.5;
     return GridView.builder(
       padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewPadding.bottom + 8),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: textEnlarged ? 3 : 4,
         crossAxisSpacing: 8,
         mainAxisSpacing: 8,
         childAspectRatio: 0.9,

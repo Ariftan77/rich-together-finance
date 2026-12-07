@@ -106,6 +106,9 @@ class BudgetPerformanceChart extends ConsumerWidget {
 
         final maxCount =
             points.map((p) => p.totalBudgets).reduce((a, b) => a > b ? a : b);
+        // About five axis labels, not one per budget — at interval 1 with
+        // 15 budgets the labels stacked on top of each other.
+        final yInterval = ((maxCount + 1) / 5).ceilToDouble();
         final tooltipBg = isLight
             ? const Color(0xFFFFFFFF)
             : const Color(0xFF1E293B);
@@ -193,9 +196,9 @@ class BudgetPerformanceChart extends ConsumerWidget {
                           sideTitles: SideTitles(
                             showTitles: true,
                             reservedSize: 28,
-                            interval: 1,
+                            interval: yInterval,
                             getTitlesWidget: (value, meta) {
-                              if (value != value.roundToDouble()) {
+                              if (value % yInterval != 0) {
                                 return const SizedBox.shrink();
                               }
                               return Text(
@@ -213,8 +216,9 @@ class BudgetPerformanceChart extends ConsumerWidget {
                       ),
                       gridData: FlGridData(
                         drawVerticalLine: false,
+                        horizontalInterval: yInterval,
                         checkToShowHorizontalLine: (value) =>
-                            value == value.roundToDouble(),
+                            value % yInterval == 0,
                         getDrawingHorizontalLine: (value) => FlLine(
                           color: isLight
                               ? Colors.black.withValues(alpha: 0.06)

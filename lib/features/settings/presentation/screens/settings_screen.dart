@@ -7,6 +7,7 @@ import '../../../../core/database/database.dart';
 import '../../../../core/models/enums.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
+import '../../../../core/providers/text_size_provider.dart';
 import '../../../../core/providers/database_providers.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
 import '../../../../shared/theme/colors.dart';
@@ -432,6 +433,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: 'Theme',
             subtitle: _themeModeName(settings?.themeMode ?? 0),
             onTap: () => _showThemeSelector(settings?.themeMode ?? 0),
+          ),
+          _buildDivider(),
+          SettingsTile(
+            icon: Icons.format_size,
+            title: ref.watch(translationsProvider).settingsTextSize,
+            subtitle: _textSizeName(ref.watch(appTextSizeProvider)),
+            onTap: _showTextSizeSelector,
           ),
           _buildDivider(),
           SettingsTile(
@@ -1348,6 +1356,76 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (profileId != null) {
       await ref.read(settingsDaoProvider).setThemeMode(profileId, mode);
     }
+  }
+
+  // read, not watch: also called from the bottom-sheet builder. The tile still
+  // relabels on language change because its title watches translationsProvider.
+  String _textSizeName(AppTextSize size) {
+    final trans = ref.read(translationsProvider);
+    return switch (size) {
+      AppTextSize.standard => trans.settingsTextSizeStandard,
+      AppTextSize.large => trans.settingsTextSizeLarge,
+      AppTextSize.extraLarge => trans.settingsTextSizeExtraLarge,
+    };
+  }
+
+  void _showTextSizeSelector() {
+    final themeMode = AppThemeProvider.of(context);
+    final isLight = themeMode == AppThemeMode.light ||
+        (themeMode == AppThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.light);
+    final isDefault = themeMode == AppThemeMode.defaultTheme;
+    final current = ref.read(appTextSizeProvider);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDefault
+          ? AppColors.bgDarkEnd
+          : isLight
+              ? Colors.white
+              : const Color(0xFF111111),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        final sheetThemeMode = AppThemeProvider.of(context);
+        final isSheetLight = sheetThemeMode == AppThemeMode.light ||
+            (sheetThemeMode == AppThemeMode.system &&
+                MediaQuery.platformBrightnessOf(context) == Brightness.light);
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: isSheetLight ? const Color(0xFFCBD5E1) : Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ...AppTextSize.values.map((size) => ListTile(
+                leading: const Icon(Icons.format_size, color: AppColors.primaryGold),
+                title: Text(
+                  _textSizeName(size),
+                  style: TextStyle(
+                    color: isSheetLight ? AppColors.textPrimaryLight : Colors.white,
+                  ),
+                ),
+                trailing: current == size
+                    ? const Icon(Icons.check, color: AppColors.primaryGold)
+                    : null,
+                onTap: () {
+                  Navigator.pop(context);
+                  ref.read(appTextSizeProvider.notifier).set(size);
+                },
+              )),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   void _showLanguageSelector() {

@@ -1492,26 +1492,33 @@ class _ReportRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
+        // Expanded so a long label (Indonesian, large text size) wraps
+        // instead of pushing the amount off the card.
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: TextStyle(
-                color: isLight ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.7),
-                fontSize: 13,
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: isLight ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.7),
+                    fontSize: 13,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+        const SizedBox(width: 8),
         Text(
           '$prefix${currency.symbol} ${Formatters.formatCurrency(amount, showDecimal: showDecimal)}',
           style: TextStyle(
