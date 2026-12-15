@@ -310,6 +310,9 @@ abstract class AppTranslations {
   // Debts
   String get debtTitle;
   String get debtTitleAdd;
+  String get debtPurchaseSection;
+  String get debtPurchaseTitleHint;
+  String get debtPurchaseHelper;
   String get debtTitleEdit;
   String get debtPayable;
   String get debtReceivable;
