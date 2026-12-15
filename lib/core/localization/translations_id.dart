@@ -1097,7 +1097,7 @@ class AppTranslationsId implements AppTranslations {
   @override String itemsLastBought(String date) => 'Terakhir dibeli $date';
   @override String get itemsLoadFailed => 'Gagal memuat barang';
   @override String get itemsPremiumTitle => 'Lacak harga barang';
-  @override String get itemsPremiumDesc => 'Lihat harga yang kamu bayar untuk tiap barang dari waktu ke waktu dan bandingkan hingga 5 barang dalam satu grafik. Tersedia untuk Premium.';
+  @override String get itemsPremiumDesc => 'Lihat harga yang Anda bayar untuk tiap barang dari waktu ke waktu dan bandingkan hingga 5 barang dalam satu grafik. Tersedia untuk Premium.';
   @override String get itemCompareWith => 'Bandingkan dengan…';
   @override String get itemRemoveCompare => 'Hapus dari perbandingan';
   @override String get itemPurchases => 'Riwayat pembelian';
