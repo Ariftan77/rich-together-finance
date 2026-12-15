@@ -46,6 +46,10 @@ List<Account> walletsForCurrency(Currency currency, List<Account> accounts) =>
 bool canSave(ReceiptReviewState state, List<Account> accounts) {
   final id = state.accountId;
   if (id == null || state.draft.total <= 0) return false;
+  // Like manual entry, an expense needs a category (existing or new).
+  final hasCategory = state.draft.categoryId != null ||
+      (state.draft.newCategoryName?.trim().isNotEmpty ?? false);
+  if (!hasCategory) return false;
   final account = accounts.where((a) => a.id == id).firstOrNull;
   return account != null && account.currency == state.draft.currency;
 }

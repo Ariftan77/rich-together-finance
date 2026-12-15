@@ -125,28 +125,56 @@ void main() {
 
   group('canSave', () {
     final accounts = [_account(1, Currency.idr), _account(2, Currency.sgd)];
+    final categorised = _draft().copyWith(categoryId: 3);
 
     test('Given no wallet chosen When checked Then false', () {
-      expect(canSave(ReceiptReviewState(draft: _draft()), accounts), isFalse);
+      expect(canSave(ReceiptReviewState(draft: categorised), accounts), isFalse);
     });
 
-    test('Given matching wallet and positive total When checked Then true', () {
+    test('Given matching wallet, positive total and a category When checked Then true', () {
+      expect(
+        canSave(ReceiptReviewState(draft: categorised, accountId: 1), accounts),
+        isTrue,
+      );
+    });
+
+    test('Given a new category name instead of an existing one When checked Then true', () {
+      expect(
+        canSave(
+          ReceiptReviewState(draft: _draft(newCategory: 'Groceries'), accountId: 1),
+          accounts,
+        ),
+        isTrue,
+      );
+    });
+
+    test('Given no category When checked Then false', () {
       expect(
         canSave(ReceiptReviewState(draft: _draft(), accountId: 1), accounts),
-        isTrue,
+        isFalse,
+      );
+    });
+
+    test('Given a blank new category name When checked Then false', () {
+      expect(
+        canSave(
+          ReceiptReviewState(draft: _draft(newCategory: '  '), accountId: 1),
+          accounts,
+        ),
+        isFalse,
       );
     });
 
     test('Given wallet in another currency When checked Then false', () {
       expect(
-        canSave(ReceiptReviewState(draft: _draft(), accountId: 2), accounts),
+        canSave(ReceiptReviewState(draft: categorised, accountId: 2), accounts),
         isFalse,
       );
     });
 
     test('Given zero total When checked Then false', () {
       final s = ReceiptReviewState(
-        draft: _draft().copyWith(total: 0),
+        draft: categorised.copyWith(total: 0),
         accountId: 1,
       );
       expect(canSave(s, accounts), isFalse);
@@ -154,7 +182,7 @@ void main() {
 
     test('Given wallet id not in list When checked Then false', () {
       expect(
-        canSave(ReceiptReviewState(draft: _draft(), accountId: 99), accounts),
+        canSave(ReceiptReviewState(draft: categorised, accountId: 99), accounts),
         isFalse,
       );
     });

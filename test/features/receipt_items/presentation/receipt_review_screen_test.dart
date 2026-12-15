@@ -124,7 +124,7 @@ void main() {
   }
 
   testWidgets('save disabled until wallet chosen', (tester) async {
-    await pump(tester, draft: _draft());
+    await pump(tester, draft: _draft(newCategory: 'Groceries'));
     expect(saveEnabled(tester), isFalse);
 
     await openWalletPicker(tester);
@@ -132,6 +132,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(saveEnabled(tester), isTrue);
+  });
+
+  testWidgets('save stays disabled without a category; the row is marked required', (
+    tester,
+  ) async {
+    await pump(tester, draft: _draft());
+    expect(find.byKey(const Key('receipt-category-required')), findsOneWidget);
+
+    await openWalletPicker(tester);
+    await tester.tap(find.text('BCA Tabungan').last);
+    await tester.pumpAndSettle();
+
+    expect(saveEnabled(tester), isFalse);
   });
 
   testWidgets('save disabled when no wallet matches receipt currency', (

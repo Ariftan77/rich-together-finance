@@ -361,6 +361,7 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
                           _FieldRow(
                             key: const Key('receipt-category'),
                             label: trans.reviewCategory,
+                            requiredKey: const Key('receipt-category-required'),
                             value:
                                 draft.newCategoryName ??
                                 category?.name ??
@@ -541,10 +542,14 @@ class _FieldRow extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
 
+  /// Non-null marks the field as required (an asterisk after the label).
+  final Key? requiredKey;
+
   const _FieldRow({
     super.key,
     required this.label,
     required this.value,
+    this.requiredKey,
     this.muted = false,
     this.chip,
     this.icon = Icons.edit_outlined,
@@ -572,8 +577,30 @@ class _FieldRow extends StatelessWidget {
           children: [
             SizedBox(
               width: 92,
-              child: Text(
-                label,
+              child: Text.rich(
+                TextSpan(
+                  text: label,
+                  children: [
+                    if (requiredKey != null)
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: Text(
+                          ' *',
+                          key: requiredKey,
+                          style: TextStyle(
+                            color: AppColors.themed3(
+                              context,
+                              defaultTheme: AppColors.warning,
+                              dark: AppColors.warning,
+                              light: AppColors.warningLight,
+                            ),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 style: TextStyle(color: secondary, fontSize: 13),
               ),
             ),
