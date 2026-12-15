@@ -17,7 +17,6 @@ import '../../../../core/services/analytics_service.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../shared/widgets/glass_card.dart';
-import '../../../../shared/widgets/premium_gate_modal.dart';
 import '../../data/receipt_scan_service.dart';
 import '../../domain/receipt_parsing.dart';
 import '../providers/receipt_providers.dart';
@@ -49,6 +48,8 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
   /// Bumped on cancel so a late response from an abandoned scan is ignored.
   int _generation = 0;
 
+  bool _gateShown = false;
+
   @override
   void initState() {
     super.initState();
@@ -71,7 +72,14 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
 
     final status = r.status!;
     if (!status.available) {
-      return _fail(_unavailableReason(status), atStatus: true);
+      final reason = _unavailableReason(status);
+      _fail(reason, atStatus: true);
+      // Server says not premium: offer purchase/restore right away, once.
+      if (reason is NotPremium && !_gateShown) {
+        _gateShown = true;
+        await _restorePremium();
+      }
+      return;
     }
 
     if (await consent.acceptedProviderLabel() != status.providerLabel) {
@@ -98,14 +106,20 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
     });
   }
 
-  /// The status call doesn't say why scanning is unavailable. A server-side
-  /// non-premium answer reports both counters as 0; a spent monthly cap leaves
-  /// one of them above 0; anything else is the global cap / maintenance.
+  /// Maps the status `reason`. Servers older than the `reason` field report
+  /// both counters as 0 for non-premium and one counter as 0 at the limit.
   ScanFailure _unavailableReason(ScanStatus s) {
-    if (s.scansLeft <= 0 && s.failedLeft <= 0) return const NotPremium();
-    if (s.scansLeft <= 0 || s.failedLeft <= 0) {
-      return LimitReached(s.resetsAt ?? _nextMonthStartWib(DateTime.now()));
+    final resetsAt = s.resetsAt ?? _nextMonthStartWib(DateTime.now());
+    switch (s.reason) {
+      case 'not_premium':
+        return const NotPremium();
+      case 'limit_reached':
+        return LimitReached(resetsAt);
+      case 'temporarily_unavailable':
+        return const TemporarilyUnavailable();
     }
+    if (s.scansLeft <= 0 && s.failedLeft <= 0) return const NotPremium();
+    if (s.scansLeft <= 0 || s.failedLeft <= 0) return LimitReached(resetsAt);
     return const TemporarilyUnavailable();
   }
 
@@ -135,6 +149,8 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
   }
 
   Future<void> _pick(ImageSource source) async {
+    // Cancel during compression must stop the scan too.
+    final generation = _generation;
     final XFile? file;
     try {
       file = await ref.read(receiptImagePickerProvider)(source);
@@ -144,13 +160,16 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
     }
     if (file == null || !mounted) return; // user cancelled the picker
     setState(() => _phase = _Phase.scanning);
+    final Uint8List photo;
     try {
-      _photo = await ref.read(receiptImagePreparerProvider)(file);
+      photo = await ref.read(receiptImagePreparerProvider)(file);
     } catch (_) {
-      if (mounted) _failImage();
+      if (mounted && generation == _generation) _failImage();
       return;
     }
-    if (mounted) await _runScan();
+    if (!mounted || generation != _generation) return;
+    _photo = photo;
+    await _runScan();
   }
 
   Future<void> _runScan() async {
@@ -278,14 +297,7 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
   }
 
   Future<void> _restorePremium() async {
-    final trans = ref.read(translationsProvider);
-    final unlocked = await showPremiumGateModal(
-      context,
-      ref,
-      title: trans.scanPremiumTitle,
-      description: trans.scanPremiumDesc,
-      icon: Icons.document_scanner_outlined,
-    );
+    final unlocked = await ref.read(scanPremiumGateProvider)(context, ref);
     if (!unlocked || !mounted) return;
     ref.invalidate(premiumStatusProvider);
     ref.invalidate(receiptScanEnabledProvider);

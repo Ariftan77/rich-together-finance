@@ -519,6 +519,7 @@ Deno.test('status action never calls provider', async () => {
   assertEquals(body.scans_left, 50);
   assertEquals(body.failed_left, 18);
   assertEquals(body.resets_at, NEXT_MONTH);
+  assertEquals(body.reason, null);
   assertEquals(state.usage.length, 12);
 });
 
@@ -530,6 +531,7 @@ Deno.test('status for non-premium identity reports unavailable', async () => {
   const body = await res.json();
   assertEquals(body.available, false);
   assertEquals(body.scans_left, 0);
+  assertEquals(body.reason, 'not_premium');
 });
 
 Deno.test('status at the monthly limit reports unavailable with counts', async () => {
@@ -542,6 +544,41 @@ Deno.test('status at the monthly limit reports unavailable with counts', async (
   assertEquals(body.scans_left, 0);
   assertEquals(body.failed_left, 20);
   assertEquals(body.resets_at, NEXT_MONTH);
+  assertEquals(body.reason, 'limit_reached');
+});
+
+Deno.test('status at the failed-call limit reports limit_reached', async () => {
+  const state = premiumTempState();
+  seedUsage(state, 'failed', 20);
+  const res = await handlerFor(state)(post({ action: 'status', temporary_user_id: TEMP_ID }));
+  const body = await res.json();
+  assertEquals(body.available, false);
+  assertEquals(body.failed_left, 0);
+  assertEquals(body.reason, 'limit_reached');
+});
+
+Deno.test('status when global cap is reached reports temporarily_unavailable', async () => {
+  const state = premiumTempState();
+  for (let i = 0; i < 3; i++) {
+    state.usage.push({
+      id: `other-${i}`,
+      user_id: `other-${i}`,
+      temporary_user_id: null,
+      created_at: NOW,
+      outcome: 'success',
+      provider: 'gemini',
+      model: 'test-model',
+      input_tokens: 0,
+      output_tokens: 0,
+    });
+  }
+  const res = await handlerFor(state, okProvider(), 3)(
+    post({ action: 'status', temporary_user_id: TEMP_ID }),
+  );
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.available, false);
+  assertEquals(body.reason, 'temporarily_unavailable');
 });
 
 // ---------------------------------------------------------------------------

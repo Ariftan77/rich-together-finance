@@ -39,6 +39,15 @@ double? parseAmount(Object? v) {
   return negative ? -result : result;
 }
 
+/// Parses a quantity, where a separator is always a decimal point
+/// ("0.535" kg, "1,25"). Unlike [parseAmount] there is no thousands guess.
+double? parseQuantity(Object? v) {
+  if (v is num) return v.isFinite ? v.toDouble() : null;
+  if (v is! String) return null;
+  final d = double.tryParse(v.trim().replaceAll(',', '.'));
+  return d != null && d.isFinite ? d : null;
+}
+
 final RegExp _discountPrefix = RegExp(r'^\s*(disc(ount)?|diskon|potongan|pot)(?![a-z])', caseSensitive: false);
 
 bool _isDiscount(DraftItem i) => i.lineTotal < 0 || _discountPrefix.hasMatch(i.rawText);
@@ -95,7 +104,7 @@ Currency _parseCurrency(Object? v, Currency fallback) {
 
 DraftItem? _parseItem(Object? raw) {
   if (raw is! Map) return null;
-  final qtyParsed = parseAmount(raw['quantity']);
+  final qtyParsed = parseQuantity(raw['quantity']);
   final quantity = (qtyParsed == null || qtyParsed <= 0) ? 1.0 : qtyParsed;
   var unitPrice = parseAmount(raw['unit_price']);
   var lineTotal = parseAmount(raw['line_total']);

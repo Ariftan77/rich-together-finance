@@ -5,6 +5,8 @@ import '../../../../core/models/enums.dart';
 import '../../../../core/models/receipt_draft.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../shared/theme/colors.dart';
+import '../../../../core/providers/profile_provider.dart';
+import '../../../../shared/utils/currency_input_formatter.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../shared/widgets/glass_input.dart';
@@ -108,7 +110,11 @@ class ReviewItemTile extends ConsumerWidget {
             tooltip: trans.reviewEditItem,
             icon: Icon(Icons.edit_outlined, size: 20, color: secondary),
             onPressed: () async {
-              final edited = await showEditItemDialog(context, item: item);
+              final edited = await showEditItemDialog(
+                context,
+                item: item,
+                currency: currency,
+              );
               if (edited != null) onChanged(edited);
             },
           ),
@@ -169,17 +175,19 @@ class NewChip extends StatelessWidget {
 Future<DraftItem?> showEditItemDialog(
   BuildContext context, {
   required DraftItem item,
+  required Currency currency,
 }) {
   return showDialog<DraftItem>(
     context: context,
-    builder: (_) => _EditItemDialog(item: item),
+    builder: (_) => _EditItemDialog(item: item, currency: currency),
   );
 }
 
 class _EditItemDialog extends ConsumerStatefulWidget {
   final DraftItem item;
+  final Currency currency;
 
-  const _EditItemDialog({required this.item});
+  const _EditItemDialog({required this.item, required this.currency});
 
   @override
   ConsumerState<_EditItemDialog> createState() => _EditItemDialogState();
@@ -189,12 +197,29 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
   late final _name = TextEditingController(text: widget.item.name);
   late final _qty = TextEditingController(text: _plain(widget.item.quantity));
   late final _unit = TextEditingController(text: widget.item.unit ?? '');
+  // Cents are kept for non-IDR currencies and for any price that has them,
+  // so saving unchanged never rounds the price.
+  late final bool _priceDecimals = widget.currency != Currency.idr ||
+      ref.read(showDecimalProvider) ||
+      widget.item.unitPrice != widget.item.unitPrice.roundToDouble();
   late final _price = TextEditingController(
-    text: _plain(widget.item.unitPrice),
+    text: Formatters.formatCurrency(
+      widget.item.unitPrice,
+      currency: widget.currency,
+      showDecimal: _priceDecimals,
+    ).replaceAll(RegExp(r'[^\d.,]'), ''),
   );
 
   static String _plain(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+
+  /// The price as typed through [CurrencyInputFormatter] (IDR 1.000,50;
+  /// others 1,000.50); null when empty.
+  double? _typedPrice() {
+    final text = _price.text.trim();
+    if (text.isEmpty) return null;
+    return Formatters.parseCurrency(text, currency: widget.currency);
+  }
 
   @override
   void dispose() {
@@ -207,8 +232,8 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
 
   DraftItem? _result() {
     final name = _name.text.trim();
-    final qty = parseAmount(_qty.text);
-    final price = parseAmount(_price.text);
+    final qty = parseQuantity(_qty.text);
+    final price = _typedPrice();
     if (name.isEmpty || qty == null || qty <= 0 || price == null || price < 0) {
       return null;
     }
@@ -268,7 +293,14 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
               key: const Key('item-edit-price'),
               controller: _price,
               hintText: trans.reviewItemUnitPrice,
+              prefixText: '${widget.currency.symbol} ',
               keyboardType: number,
+              inputFormatters: [
+                CurrencyInputFormatter(
+                  currency: widget.currency,
+                  showDecimal: _priceDecimals,
+                ),
+              ],
             ),
           ],
         ),

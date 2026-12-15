@@ -55,12 +55,17 @@ class ScanStatus {
   final bool available;
   final DateTime? resetsAt;
 
+  /// Why scanning is unavailable: `not_premium`, `limit_reached` or
+  /// `temporarily_unavailable`; null when available (or from an older server).
+  final String? reason;
+
   const ScanStatus({
     required this.providerLabel,
     required this.scansLeft,
     required this.failedLeft,
     required this.available,
     this.resetsAt,
+    this.reason,
   });
 }
 
@@ -128,6 +133,7 @@ class ReceiptScanService {
         failedLeft: (j['failed_left'] as num?)?.toInt() ?? 0,
         available: j['available'] == true,
         resetsAt: _parseDate(j['resets_at']),
+        reason: j['reason'] is String ? j['reason'] as String : null,
       ),
       failure: null,
     );

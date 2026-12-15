@@ -228,4 +228,81 @@ void main() {
       },
     );
   }
+
+  group('edit item dialog', () {
+    const weighed = DraftItem(
+      rawText: 'TOMAT 0.535 KG',
+      name: 'Tomat',
+      nameIsExisting: true,
+      quantity: 0.535,
+      unit: 'kg',
+      unitPrice: 19000,
+      lineTotal: 10165,
+    );
+
+    ReceiptReviewState state(WidgetTester tester) => ProviderScope.containerOf(
+          tester.element(find.byType(ReceiptReviewScreen)),
+        ).read(receiptReviewControllerProvider);
+
+    Future<void> openEdit(WidgetTester tester) async {
+      await tester.ensureVisible(find.byKey(const Key('receipt-item-edit-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-item-edit-0')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> saveEdit(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('item-edit-save')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('saving a weighed item unchanged keeps qty and line total', (tester) async {
+      await pump(tester, draft: _draft().copyWith(total: 10165, items: const [weighed]));
+      await openEdit(tester);
+      await saveEdit(tester);
+
+      final item = state(tester).draft.items.single;
+      expect(item.quantity, 0.535);
+      expect(item.unitPrice, 19000);
+      expect(item.lineTotal, closeTo(10165, 0.001));
+    });
+
+    testWidgets('typing a comma decimal quantity is read as a decimal', (tester) async {
+      await pump(tester, draft: _draft().copyWith(total: 10165, items: const [weighed]));
+      await openEdit(tester);
+      await tester.enterText(find.descendant(of: find.byKey(const Key('item-edit-qty')), matching: find.byType(TextField)), '1,25');
+      await saveEdit(tester);
+
+      final item = state(tester).draft.items.single;
+      expect(item.quantity, 1.25);
+      expect(item.lineTotal, closeTo(23750, 0.001));
+    });
+
+    testWidgets('typing an IDR price with thousands dots is read as thousands', (tester) async {
+      await pump(tester, draft: _draft().copyWith(total: 10165, items: const [weighed]));
+      await openEdit(tester);
+      await tester.enterText(find.descendant(of: find.byKey(const Key('item-edit-price')), matching: find.byType(TextField)), '21.500');
+      await saveEdit(tester);
+
+      expect(state(tester).draft.items.single.unitPrice, 21500);
+    });
+
+    testWidgets('an SGD price with cents survives an unchanged save', (tester) async {
+      const sgd = DraftItem(
+        rawText: 'KOPI',
+        name: 'Kopi',
+        nameIsExisting: true,
+        quantity: 2,
+        unitPrice: 3.45,
+        lineTotal: 6.9,
+      );
+      await pump(tester, draft: _draft(currency: Currency.sgd, total: 6.9).copyWith(items: const [sgd]));
+      await openEdit(tester);
+      await saveEdit(tester);
+
+      final item = state(tester).draft.items.single;
+      expect(item.unitPrice, 3.45);
+      expect(item.lineTotal, closeTo(6.9, 0.0001));
+    });
+  });
 }

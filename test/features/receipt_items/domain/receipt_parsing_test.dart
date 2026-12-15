@@ -241,4 +241,39 @@ void main() {
       expect(totalMismatch(draft(1000, [])), isFalse);
     });
   });
+
+  group('parseQuantity', () {
+    test('decimal point string stays fractional', () {
+      expect(parseQuantity('0.535'), 0.535);
+    });
+    test('decimal comma string is read as a decimal', () {
+      expect(parseQuantity('1,25'), 1.25);
+    });
+    test('num is converted to double', () {
+      expect(parseQuantity(2), 2.0);
+    });
+    test('trims whitespace and rejects junk', () {
+      expect(parseQuantity(' 3 '), 3.0);
+      expect(parseQuantity('abc'), isNull);
+      expect(parseQuantity(null), isNull);
+    });
+  });
+
+  test('draftFromAiJson keeps a weighed quantity string as a fraction', () {
+    final d = _parse({
+      'total': 10165,
+      'items': [
+        {
+          'raw_text': 'TOMAT 0.535 KG',
+          'name': 'Tomat',
+          'quantity': '0.535',
+          'unit': 'kg',
+          'unit_price': 19000,
+          'line_total': 10165,
+        },
+      ],
+    })!;
+    expect(d.items.single.quantity, 0.535);
+    expect(d.items.single.lineTotal, 10165);
+  });
 }

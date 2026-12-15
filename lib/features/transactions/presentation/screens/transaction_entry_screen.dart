@@ -25,11 +25,8 @@ import '../../../../core/services/recurring_service.dart';
 import '../widgets/account_selector.dart';
 import '../widgets/add_account_dialog.dart';
 import '../../../../shared/widgets/category_icon_widget.dart';
-import '../../../../shared/widgets/glass_button.dart';
-import '../../../../shared/widgets/premium_gate_modal.dart';
-import '../../../../core/providers/service_providers.dart';
 import '../../../receipt_items/presentation/providers/receipt_providers.dart';
-import '../../../receipt_items/presentation/screens/scan_receipt_screen.dart';
+import '../../../receipt_items/presentation/widgets/scan_receipt_entry_button.dart';
 
 class TransactionEntryScreen extends ConsumerStatefulWidget {
   final int? transactionId;  // If provided, edit mode
@@ -575,33 +572,12 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
     }
   }
 
-  /// Scan flow for a new expense. On save, closes this screen as well.
-  Future<void> _openReceiptScan() async {
-    FocusScope.of(context).unfocus();
-    final trans = ref.read(translationsProvider);
-    // Premium may have lapsed since the button was built.
-    ref.invalidate(premiumStatusProvider);
-    if (!ref.read(premiumStatusProvider)) {
-      final unlocked = await showPremiumGateModal(
-        context,
-        ref,
-        title: trans.scanPremiumTitle,
-        description: trans.scanPremiumDesc,
-        icon: Icons.document_scanner_outlined,
-      );
-      if (!unlocked || !mounted) return;
-      ref.invalidate(premiumStatusProvider);
-      ref.invalidate(receiptScanEnabledProvider);
-    }
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final txId = await navigator.push<int>(
-      MaterialPageRoute(builder: (_) => const ScanReceiptScreen()),
+  /// The scan flow saved its own transaction: confirm and close this screen.
+  void _onReceiptSaved(int _) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ref.read(translationsProvider).reviewSaved)),
     );
-    if (txId == null || !mounted) return;
-    messenger.showSnackBar(SnackBar(content: Text(trans.reviewSaved)));
-    navigator.pop(true);
+    Navigator.of(context).pop(true);
   }
 
   Future<void> _deleteTransaction() async {
@@ -1191,19 +1167,8 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                     ),
 
                     if (widget.transactionId == null &&
-                        _selectedType == TransactionType.expense &&
-                        ref.watch(receiptScanEnabledProvider)) ...[
-                      const SizedBox(height: 12),
-                      GlassButton(
-                        key: const Key('entry-scan-receipt'),
-                        text: trans.scanReceiptAction,
-                        icon: Icons.document_scanner_outlined,
-                        size: GlassButtonSize.small,
-                        isPrimary: false,
-                        isFullWidth: true,
-                        onPressed: _openReceiptScan,
-                      ),
-                    ],
+                        _selectedType == TransactionType.expense)
+                      ScanReceiptEntryButton(onSaved: _onReceiptSaved),
 
                     const SizedBox(height: 20),
 

@@ -184,6 +184,23 @@ void main() {
       expect(r.status!.failedLeft, 5);
       expect(r.status!.available, isTrue);
       expect(r.status!.resetsAt, isNotNull);
+      expect(r.status!.reason, isNull);
+    });
+
+    test('Given unavailable status with reason When status Then reason parsed', () async {
+      final svc = ReceiptScanService(
+        invoke: (_) async => {
+          'success': true,
+          'provider_label': 'Google Gemini',
+          'scans_left': 0,
+          'failed_left': 0,
+          'available': false,
+          'reason': 'not_premium',
+        },
+      );
+      final r = await svc.status(identity: _identity);
+      expect(r.status!.available, isFalse);
+      expect(r.status!.reason, 'not_premium');
     });
 
     test('Given offline When status Then Offline failure', () async {

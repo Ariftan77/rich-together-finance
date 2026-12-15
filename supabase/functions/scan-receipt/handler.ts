@@ -231,6 +231,7 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
             failed_left: 0,
             available: false,
             resets_at: resetsAt,
+            reason: 'not_premium',
           });
         }
         return fail(403, 'not_premium');
@@ -250,6 +251,7 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
           failed_left: limits.ok ? limits.failedLeft : limits.failedLeft ?? 0,
           available: limits.ok,
           resets_at: resetsAt,
+          reason: limits.ok ? null : limits.reason,
         });
       }
 
