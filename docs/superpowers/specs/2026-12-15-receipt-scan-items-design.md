@@ -169,7 +169,8 @@ without photos; the transaction detail shows "Photo not on this device".
 
 - Stored at `<app documents>/receipts/<uuid>.jpg`, the compressed upload copy (≈150–300 KB).
 - Not encrypted at rest beyond OS file protection (the DB uses SQLCipher; photo files don't).
-  iOS: `NSFileProtectionComplete`. Accepted risk, noted on the consent sheet.
+  iOS: the app's default data protection is kept (no explicit `NSFileProtectionComplete` on
+  photo files). Accepted risk, noted on the consent sheet.
 - Shown full screen from transaction detail, pinch to zoom.
 - Not in Drive backup this release. Backup screen gets a one-line note.
 
@@ -199,6 +200,8 @@ response (the alias wins over the AI's name).
 3. Limits, from `scan_usage` for this identity this calendar month (UTC+7): successful ≥ 60 →
    `limit_reached`; failed provider calls ≥ 20 → `limit_reached`. All identities this month ≥
    `SCAN_GLOBAL_MONTHLY_CAP` → `temporarily_unavailable` (and log an error for alerting).
+   Optional `SCAN_GLOBAL_DAILY_CAP`: all identities since 00:00 UTC+7 today ≥ cap → the same
+   `temporarily_unavailable` and alert log.
 4. Rate limit: ≤5 requests per identity per minute.
 5. Call provider (`AI_PROVIDER` = `gemini` | `deepseek`, `AI_MODEL`, matching API key secret) with
    a JSON-schema-constrained response. Timeout 30 s.
@@ -321,6 +324,9 @@ not change the transaction amount.
    supabase secrets set AI_MODEL=<model id from step 4>
    supabase secrets set AI_PROVIDER_LABEL="Google Gemini"
    supabase secrets set SCAN_GLOBAL_MONTHLY_CAP=3000
+   # Optional: cap successful scans per UTC+7 day across all users (e.g. against a
+   # runaway day). Unset, blank or not a positive integer = no daily cap.
+   supabase secrets set SCAN_GLOBAL_DAILY_CAP=300
    ```
    (Or Supabase Dashboard → Edge Functions → Secrets.)
 6. Apply the migration: `supabase db push` (or run the SQL in the dashboard SQL editor).
