@@ -102,13 +102,25 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
     super.dispose();
   }
 
+  // Errors show only after the first Save tap, then follow the typing.
+  bool _showErrors = false;
+
+  ItemInputErrors _errors() => ItemInputErrors.check(
+    name: _name.text,
+    quantity: parseQuantity(_qty.text),
+    price: parsePriceInput(_price.text, widget.currency),
+    trans: ref.read(translationsProvider),
+  );
+
+  void _revalidate(String _) {
+    if (_showErrors) setState(() {});
+  }
+
   ItemLineUpdate? _result() {
+    if (!_errors().isValid) return null;
     final name = _name.text.trim();
-    final qty = parseQuantity(_qty.text);
-    final price = parsePriceInput(_price.text, widget.currency);
-    if (name.isEmpty || qty == null || qty <= 0 || price == null || price < 0) {
-      return null;
-    }
+    final qty = parseQuantity(_qty.text)!;
+    final price = parsePriceInput(_price.text, widget.currency)!;
     return ItemLineUpdate(
       newName: name == widget.name ? null : name,
       quantity: qty,
@@ -179,6 +191,7 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
       lightText: AppColors.textSecondaryLight,
     );
     final number = const TextInputType.numberWithOptions(decimal: true);
+    final errors = _showErrors ? _errors() : const ItemInputErrors();
     final typed = normalizeItemName(_name.text);
     final suggestions =
         (ref.watch(recentItemNamesProvider).valueOrNull ?? const <ItemName>[])
@@ -234,6 +247,8 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
                 maxLength: kItemNameMaxLength,
                 onChanged: (_) => setState(() {}),
               ),
+              if (errors.name case final e?)
+                ItemInputError(e, key: const Key('item-edit-name-error')),
               if (suggestions.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -269,6 +284,7 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
                       controller: _qty,
                       hintText: trans.reviewItemQty,
                       keyboardType: number,
+                      onChanged: _revalidate,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -281,6 +297,8 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
                   ),
                 ],
               ),
+              if (errors.quantity case final e?)
+                ItemInputError(e, key: const Key('item-edit-qty-error')),
               const SizedBox(height: 8),
               GlassInput(
                 key: const Key('item-edit-price'),
@@ -288,6 +306,7 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
                 hintText: trans.reviewItemUnitPrice,
                 prefixText: '${widget.currency.symbol} ',
                 keyboardType: number,
+                onChanged: _revalidate,
                 inputFormatters: [
                   CurrencyInputFormatter(
                     currency: widget.currency,
@@ -295,6 +314,8 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
                   ),
                 ],
               ),
+              if (errors.price case final e?)
+                ItemInputError(e, key: const Key('item-edit-price-error')),
               const SizedBox(height: 8),
               Text(
                 trans.transactionItemsAmountNote,
@@ -338,7 +359,11 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
                     size: GlassButtonSize.small,
                     onPressed: () {
                       final result = _result();
-                      if (result != null) Navigator.pop(context, result);
+                      if (result != null) {
+                        Navigator.pop(context, result);
+                      } else {
+                        setState(() => _showErrors = true);
+                      }
                     },
                   ),
                 ],

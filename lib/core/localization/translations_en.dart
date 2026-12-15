@@ -1112,4 +1112,7 @@ class AppTranslationsEn implements AppTranslations {
   @override String get backupReceiptPhotosNote => 'Receipt photos stay on this device and are not included in backups.';
   @override String get itemsTypeLocked => 'This transaction has receipt items, so it stays an expense.';
   @override String itemsWalletCurrencyLocked(String code) => 'Item prices are in $code, so only $code wallets can be chosen.';
+  @override String get itemNameRequired => 'Enter an item name';
+  @override String get itemQtyInvalid => 'Enter a quantity above 0';
+  @override String get itemPriceInvalid => 'Enter a valid price';
 }

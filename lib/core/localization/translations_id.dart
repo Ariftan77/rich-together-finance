@@ -1114,4 +1114,7 @@ class AppTranslationsId implements AppTranslations {
   @override String get backupReceiptPhotosNote => 'Foto struk hanya tersimpan di perangkat ini dan tidak ikut dicadangkan.';
   @override String get itemsTypeLocked => 'Transaksi ini memiliki daftar barang, jadi tetap sebagai pengeluaran.';
   @override String itemsWalletCurrencyLocked(String code) => 'Harga barang dalam $code, jadi hanya dompet $code yang bisa dipilih.';
+  @override String get itemNameRequired => 'Isi nama barang';
+  @override String get itemQtyInvalid => 'Isi jumlah lebih dari 0';
+  @override String get itemPriceInvalid => 'Isi harga yang valid';
 }

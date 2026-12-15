@@ -1087,4 +1087,7 @@ abstract class AppTranslations {
   String get backupReceiptPhotosNote;
   String get itemsTypeLocked;
   String itemsWalletCurrencyLocked(String code);
+  String get itemNameRequired;
+  String get itemQtyInvalid;
+  String get itemPriceInvalid;
 }

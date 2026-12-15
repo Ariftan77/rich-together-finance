@@ -300,6 +300,36 @@ void main() {
       expect(state(tester).draft.items.single.unitPrice, 21500);
     });
 
+    Finder field(String key) => find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(TextField),
+        );
+
+    for (final (label, key, value, errorKey) in [
+      ('empty name', 'item-edit-name', '  ', 'item-edit-name-error'),
+      ('zero quantity', 'item-edit-qty', '0', 'item-edit-qty-error'),
+      ('unparseable quantity', 'item-edit-qty', 'abc', 'item-edit-qty-error'),
+      ('empty price', 'item-edit-price', '', 'item-edit-price-error'),
+    ]) {
+      testWidgets('saving with $label shows an inline error and keeps the dialog', (tester) async {
+        final trans = AppTranslationsEn();
+        await pump(tester, draft: _draft().copyWith(total: 10165, items: const [weighed]));
+        await openEdit(tester);
+        await tester.enterText(field(key), value);
+        await saveEdit(tester);
+
+        expect(find.byKey(Key(errorKey)), findsOneWidget);
+        expect(find.byKey(const Key('item-edit-save')), findsOneWidget);
+        final message = switch (errorKey) {
+          'item-edit-name-error' => trans.itemNameRequired,
+          'item-edit-qty-error' => trans.itemQtyInvalid,
+          _ => trans.itemPriceInvalid,
+        };
+        expect(find.text(message), findsOneWidget);
+        expect(state(tester).draft.items.single.name, 'Tomat');
+      });
+    }
+
     testWidgets('an SGD price with cents survives an unchanged save', (tester) async {
       const sgd = DraftItem(
         rawText: 'KOPI',

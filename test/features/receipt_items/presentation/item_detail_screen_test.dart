@@ -332,6 +332,32 @@ void main() {
       await settle(tester);
     }
 
+    testWidgets('edit line save with invalid input shows inline errors', (tester) async {
+      await seed(tester);
+      await pumpSection(tester);
+      final trans = AppTranslationsEn();
+
+      final line = (await tester.runAsync(
+        () => realDao.itemsForTransaction(txId),
+      ))!.single;
+      await tester.tap(find.byKey(Key('tx-item-edit-${line.id}')));
+      await settle(tester);
+      await tester.enterText(find.byKey(const Key('item-edit-name')), ' ');
+      await tester.enterText(find.byKey(const Key('item-edit-qty')), '-1');
+      await tester.enterText(find.byKey(const Key('item-edit-price')), '');
+      await tester.tap(find.byKey(const Key('item-edit-save')));
+      await settle(tester);
+
+      expect(find.text(trans.itemNameRequired), findsOneWidget);
+      expect(find.text(trans.itemQtyInvalid), findsOneWidget);
+      expect(find.text(trans.itemPriceInvalid), findsOneWidget);
+      expect(find.byKey(const Key('item-edit-save')), findsOneWidget);
+      final unchanged = (await tester.runAsync(
+        () => realDao.itemsForTransaction(txId),
+      ))!.single;
+      expect(unchanged.quantity, 1);
+    });
+
     testWidgets('edit line rename updates history', (tester) async {
       await seed(tester);
       await pumpSection(tester);

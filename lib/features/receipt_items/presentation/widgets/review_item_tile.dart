@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/enums.dart';
 import '../../../../core/models/receipt_draft.dart';
 import '../../../../core/providers/locale_provider.dart';
@@ -196,6 +197,54 @@ double? parsePriceInput(String text, Currency currency) {
   return Formatters.parseCurrency(trimmed, currency: currency);
 }
 
+/// What is wrong with a typed item form, field by field; all null when valid.
+class ItemInputErrors {
+  final String? name;
+  final String? quantity;
+  final String? price;
+
+  const ItemInputErrors({this.name, this.quantity, this.price});
+
+  bool get isValid => name == null && quantity == null && price == null;
+
+  /// Name must be non-blank, quantity above 0, price parseable and not
+  /// negative. [quantity] and [price] are the already-parsed values.
+  factory ItemInputErrors.check({
+    required String name,
+    required double? quantity,
+    required double? price,
+    required AppTranslations trans,
+  }) => ItemInputErrors(
+    name: name.trim().isEmpty ? trans.itemNameRequired : null,
+    quantity: quantity == null || quantity <= 0 ? trans.itemQtyInvalid : null,
+    price: price == null || price < 0 ? trans.itemPriceInvalid : null,
+  );
+}
+
+/// Inline error under an item form field.
+class ItemInputError extends StatelessWidget {
+  final String message;
+
+  const ItemInputError(this.message, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 16, top: 4),
+    child: Text(
+      message,
+      style: TextStyle(
+        color: AppColors.themed3(
+          context,
+          defaultTheme: AppColors.error,
+          dark: AppColors.error,
+          light: AppColors.errorLight,
+        ),
+        fontSize: 12,
+      ),
+    ),
+  );
+}
+
 /// Edits name, quantity, unit and unit price; null when cancelled.
 Future<DraftItem?> showEditItemDialog(
   BuildContext context, {
@@ -242,6 +291,20 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
 
   double? _typedPrice() => parsePriceInput(_price.text, widget.currency);
 
+  // Errors show only after the first Save tap, then follow the typing.
+  bool _showErrors = false;
+
+  ItemInputErrors _errors() => ItemInputErrors.check(
+    name: _name.text,
+    quantity: parseQuantity(_qty.text),
+    price: _typedPrice(),
+    trans: ref.read(translationsProvider),
+  );
+
+  void _revalidate(String _) {
+    if (_showErrors) setState(() {});
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -252,12 +315,10 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
   }
 
   DraftItem? _result() {
+    if (!_errors().isValid) return null;
     final name = _name.text.trim();
-    final qty = parseQuantity(_qty.text);
-    final price = _typedPrice();
-    if (name.isEmpty || qty == null || qty <= 0 || price == null || price < 0) {
-      return null;
-    }
+    final qty = parseQuantity(_qty.text)!;
+    final price = _typedPrice()!;
     final unit = _unit.text.trim();
     final renamed = name != widget.item.name;
     return widget.item.copyWith(
@@ -275,6 +336,7 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
   Widget build(BuildContext context) {
     final trans = ref.watch(translationsProvider);
     final number = const TextInputType.numberWithOptions(decimal: true);
+    final errors = _showErrors ? _errors() : const ItemInputErrors();
     return AlertDialog(
       backgroundColor: AppColors.themed3(
         context,
@@ -296,14 +358,20 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
               controller: _name,
               hintText: trans.reviewItemName,
               maxLength: kItemNameMaxLength,
+              onChanged: _revalidate,
             ),
+            if (errors.name case final e?)
+              ItemInputError(e, key: const Key('item-edit-name-error')),
             const SizedBox(height: 8),
             GlassInput(
               key: const Key('item-edit-qty'),
               controller: _qty,
               hintText: trans.reviewItemQty,
               keyboardType: number,
+              onChanged: _revalidate,
             ),
+            if (errors.quantity case final e?)
+              ItemInputError(e, key: const Key('item-edit-qty-error')),
             const SizedBox(height: 8),
             GlassInput(
               key: const Key('item-edit-unit'),
@@ -317,6 +385,7 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
               hintText: trans.reviewItemUnitPrice,
               prefixText: '${widget.currency.symbol} ',
               keyboardType: number,
+              onChanged: _revalidate,
               inputFormatters: [
                 CurrencyInputFormatter(
                   currency: widget.currency,
@@ -324,6 +393,8 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
                 ),
               ],
             ),
+            if (errors.price case final e?)
+              ItemInputError(e, key: const Key('item-edit-price-error')),
           ],
         ),
       ),
@@ -347,7 +418,11 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
           size: GlassButtonSize.small,
           onPressed: () {
             final result = _result();
-            if (result != null) Navigator.pop(context, result);
+            if (result != null) {
+              Navigator.pop(context, result);
+            } else {
+              setState(() => _showErrors = true);
+            }
           },
         ),
       ],
