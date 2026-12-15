@@ -329,6 +329,7 @@ class AppTranslationsEn implements AppTranslations {
   @override String get debtPurchaseSection => 'What did you buy? (optional)';
   @override String get debtPurchaseTitleHint => 'e.g. Dinner, Groceries';
   @override String get debtPurchaseHelper => 'Recorded as an expense from this account, so your balance stays the same.';
+  @override String get debtPurchaseCategoryRequired => 'Pick a category for what you bought.';
   @override String get debtTitleEdit => 'Edit Debt';
   @override String get debtPayable => 'I Owe';
   @override String get debtReceivable => 'Owed to Me';

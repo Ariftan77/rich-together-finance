@@ -220,6 +220,9 @@ class _DebtPurchaseSectionState extends ConsumerState<DebtPurchaseSection> {
             ?.where((c) => c.type == CategoryType.expense)
             .toList() ??
         const <Category>[];
+    final pillColor = AppThemeProvider.isLightMode(context)
+        ? Colors.black.withValues(alpha: 0.08)
+        : Colors.white.withValues(alpha: 0.1);
     final selected = expenseCategories
         .where((c) => c.id == widget.categoryId)
         .firstOrNull;
@@ -245,18 +248,30 @@ class _DebtPurchaseSectionState extends ConsumerState<DebtPurchaseSection> {
             runSpacing: 6,
             children: _frequentTitles
                 .map(
-                  (t) => ActionChip(
-                    label: Text(
-                      t,
-                      style: TextStyle(color: textColor, fontSize: 12),
-                    ),
-                    backgroundColor: Colors.transparent,
-                    side: BorderSide(color: accent.withValues(alpha: 0.4)),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
+                  (t) => GestureDetector(
+                    key: ValueKey('purchase-title-chip-$t'),
+                    onTap: () {
                       widget.titleController.text = t;
                       _autoSelectCategory();
                     },
+                    // Same pill as the "Who?" name suggestions on this screen.
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: pillColor,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: pillColor),
+                      ),
+                      child: Text(
+                        t,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
                   ),
                 )
                 .toList(),

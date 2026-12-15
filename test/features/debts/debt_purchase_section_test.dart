@@ -154,7 +154,7 @@ void main() {
       initiallyExpanded: true,
     );
 
-    await tester.tap(find.widgetWithText(ActionChip, 'Nasi Padang'));
+    await tester.tap(find.byKey(const ValueKey('purchase-title-chip-Nasi Padang')));
     await tester.pumpAndSettle();
 
     expect(controller.text, 'Nasi Padang');

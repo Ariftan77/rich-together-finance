@@ -48,6 +48,9 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
   int? _purchaseCategoryId;
   int? _purchaseAccountId; // edit mode: account of the debtIn row
   bool _hasPurchaseExpense = false;
+  // Edit mode: true once the existing expense was read. Until then the
+  // empty title field must not be mistaken for "remove the expense".
+  bool _purchaseLoaded = false;
   bool _isLoading = false;
 
   // Person name suggestions
@@ -87,6 +90,7 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
     final expense = await dao.getDebtPurchaseExpense(debt.id);
     if (!mounted) return;
     setState(() {
+      _purchaseLoaded = true;
       _purchaseAccountId = creation?.accountId;
       if (expense != null) {
         _hasPurchaseExpense = true;
@@ -194,6 +198,19 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
     if (_rawAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(ref.read(translationsProvider).errorInvalidAmount)),
+      );
+      return;
+    }
+
+    // Mirrors the transaction screen: an uncategorised expense would be
+    // missing from category reports and budgets.
+    if (_showPurchaseSection &&
+        _purchaseTitleController.text.trim().isNotEmpty &&
+        _purchaseCategoryId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                ref.read(translationsProvider).debtPurchaseCategoryRequired)),
       );
       return;
     }
@@ -316,18 +333,20 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
             );
 
             // Clearing the title or switching to "Owed to me" removes it.
-            await transactionDao.saveDebtPurchaseExpense(
-              debtId: widget.debt!.id,
-              profileId: widget.debt!.profileId,
-              accountId: oldTx.accountId,
-              amount: amount,
-              date: oldTx.date,
-              title: _selectedType == DebtType.payable
-                  ? _purchaseTitleController.text
-                  : null,
-              categoryId: _purchaseCategoryId,
-              note: _noteController.text.trim(),
-            );
+            if (_purchaseLoaded) {
+              await transactionDao.saveDebtPurchaseExpense(
+                debtId: widget.debt!.id,
+                profileId: widget.debt!.profileId,
+                accountId: oldTx.accountId,
+                amount: amount,
+                date: oldTx.date,
+                title: _selectedType == DebtType.payable
+                    ? _purchaseTitleController.text
+                    : null,
+                categoryId: _purchaseCategoryId,
+                note: _noteController.text.trim(),
+              );
+            }
           }
         }
       });

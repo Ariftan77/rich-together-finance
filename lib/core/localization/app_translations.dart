@@ -313,6 +313,7 @@ abstract class AppTranslations {
   String get debtPurchaseSection;
   String get debtPurchaseTitleHint;
   String get debtPurchaseHelper;
+  String get debtPurchaseCategoryRequired;
   String get debtTitleEdit;
   String get debtPayable;
   String get debtReceivable;

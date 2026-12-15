@@ -331,6 +331,7 @@ class AppTranslationsId implements AppTranslations {
   @override String get debtPurchaseSection => 'Beli apa? (opsional)';
   @override String get debtPurchaseTitleHint => 'mis. Makan malam, Belanja';
   @override String get debtPurchaseHelper => 'Dicatat sebagai pengeluaran dari akun ini, jadi saldo tetap sama.';
+  @override String get debtPurchaseCategoryRequired => 'Pilih kategori untuk barang yang dibeli.';
   @override String get debtTitleEdit => 'Edit Hutang';
   @override String get debtPayable => 'Saya Berhutang';
   @override String get debtReceivable => 'Piutang Saya';
