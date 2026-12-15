@@ -31,6 +31,10 @@ import 'tables/budget_categories.dart';
 import 'tables/debts.dart';
 import 'tables/recurring.dart';
 import 'tables/daily_exchange_rates.dart';
+import 'tables/item_names.dart';
+import 'tables/transaction_items.dart';
+import 'tables/item_aliases.dart';
+import 'tables/item_comparisons.dart';
 
 part 'database.g.dart';
 
@@ -54,6 +58,10 @@ part 'database.g.dart';
   Debts,
   Recurring,
   DailyExchangeRates,
+  ItemNames,
+  TransactionItems,
+  ItemAliases,
+  ItemComparisons,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(EncryptionService encryptionService)
@@ -63,13 +71,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
+        await _createItemIndexes();
         // Create default profile (categories & accounts are seeded during onboarding)
         await _createDefaultProfile();
       },
@@ -291,8 +300,53 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(goalInvestments);
           } catch (_) {}
         }
+        if (from < 27) {
+          // Receipt scanning: item tables, receipt columns on transactions.
+          // All additive; restored backups may already have any of them.
+          try {
+            await m.createTable(itemNames);
+          } catch (_) {}
+          try {
+            await m.createTable(transactionItems);
+          } catch (_) {}
+          try {
+            await m.createTable(itemAliases);
+          } catch (_) {}
+          try {
+            await m.createTable(itemComparisons);
+          } catch (_) {}
+          try {
+            await m.addColumn(transactions, transactions.receiptPhotoPath);
+          } catch (_) {}
+          try {
+            await m.addColumn(transactions, transactions.storeName);
+          } catch (_) {}
+          try {
+            await _createItemIndexes();
+          } catch (_) {}
+        }
       },
     );
+  }
+
+  /// Indexes for the v27 item tables. Idempotent (IF NOT EXISTS), used by both
+  /// onCreate and the v27 upgrade block.
+  Future<void> _createItemIndexes() async {
+    const statements = [
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_item_names_profile_norm '
+          'ON item_names (profile_id, normalized_name)',
+      'CREATE INDEX IF NOT EXISTS idx_transaction_items_transaction '
+          'ON transaction_items (transaction_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transaction_items_item_name '
+          'ON transaction_items (item_name_id)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_item_aliases_profile_store_raw '
+          'ON item_aliases (profile_id, store_key, raw_key)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_item_comparisons_pair '
+          'ON item_comparisons (anchor_item_name_id, compared_item_name_id)',
+    ];
+    for (final sql in statements) {
+      await customStatement(sql);
+    }
   }
 
   /// Backfill for schema v22: link existing debt transactions to their debt
