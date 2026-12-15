@@ -22,12 +22,16 @@ class ItemSummary {
   final DateTime lastDate;
   final int purchaseCount;
 
+  /// Currency of the wallet the latest purchase was paid from.
+  final Currency lastCurrency;
+
   const ItemSummary({
     required this.item,
     required this.lastUnitPrice,
     required this.lastUnit,
     required this.lastDate,
     required this.purchaseCount,
+    this.lastCurrency = Currency.idr,
   });
 }
 
@@ -204,6 +208,16 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
     return {for (final r in rows) r.id: r.name};
   }
 
+  /// Item name rows for [ids] that belong to [profileId], in [ids] order.
+  Future<List<ItemName>> itemNamesByIds(int profileId, List<int> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await (select(itemNames)
+          ..where((n) => n.profileId.equals(profileId) & n.id.isIn(ids)))
+        .get();
+    final byId = {for (final r in rows) r.id: r};
+    return [for (final id in ids) if (byId[id] != null) byId[id]!];
+  }
+
   /// Item names ordered by most recent purchase date (unpurchased names last).
   Future<List<ItemName>> recentItemNames(int profileId, {int limit = 200}) async {
     final lastDate = transactions.date.max();
@@ -226,6 +240,7 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
     final joined = select(transactionItems).join([
       innerJoin(itemNames, itemNames.id.equalsExp(transactionItems.itemNameId)),
       innerJoin(transactions, transactions.id.equalsExp(transactionItems.transactionId)),
+      innerJoin(accounts, accounts.id.equalsExp(transactions.accountId)),
     ])
       ..where(transactionItems.profileId.equals(profileId) &
           itemNames.profileId.equals(profileId));
@@ -236,6 +251,7 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
         if (needle.isNotEmpty && !item.normalizedName.contains(needle)) continue;
         final line = r.readTable(transactionItems);
         final date = r.readTable(transactions).date;
+        final currency = r.readTable(accounts).currency;
         final prev = byItem[item.id];
         final isNewer = prev == null || date.isAfter(prev.lastDate);
         byItem[item.id] = ItemSummary(
@@ -244,6 +260,7 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
           lastUnit: isNewer ? line.unit : prev.lastUnit,
           lastDate: isNewer ? date : prev.lastDate,
           purchaseCount: (prev?.purchaseCount ?? 0) + 1,
+          lastCurrency: isNewer ? currency : prev.lastCurrency,
         );
       }
       return byItem.values.toList()..sort((a, b) => b.lastDate.compareTo(a.lastDate));
@@ -282,6 +299,7 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
           .get();
 
   /// Edits a line; a rename repoints it (and its alias) to the new canonical name.
+  /// An empty [unit] clears the line's unit.
   Future<void> updateItemLine(
     int lineId, {
     String? newName,
@@ -292,10 +310,11 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
     return transaction(() async {
       final line = await (select(transactionItems)..where((i) => i.id.equals(lineId)))
           .getSingle();
+      final newUnit = unit == null ? line.unit : (unit.trim().isEmpty ? null : unit.trim());
       var nameId = line.itemNameId;
       final trimmed = newName?.trim();
       if (trimmed != null && trimmed.isNotEmpty) {
-        nameId = await _upsertItemName(line.profileId, trimmed, unit: unit ?? line.unit);
+        nameId = await _upsertItemName(line.profileId, trimmed, unit: newUnit);
         final tx = await (select(transactions)..where((t) => t.id.equals(line.transactionId)))
             .getSingleOrNull();
         await _upsertAlias(
@@ -307,7 +326,7 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
         TransactionItemsCompanion(
           itemNameId: Value(nameId),
           quantity: Value(newQty),
-          unit: unit != null ? Value(unit) : const Value.absent(),
+          unit: unit != null ? Value(newUnit) : const Value.absent(),
           unitPrice: Value(newPrice),
           lineTotal: Value(newQty * newPrice),
           updatedAt: Value(DateTime.now()),

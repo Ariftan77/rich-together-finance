@@ -28,6 +28,7 @@ import '../widgets/date_range_filter_modal.dart';
 import '../widgets/month_year_picker_modal.dart';
 import '../widgets/transaction_list_item.dart';
 import 'recurring_list_screen.dart';
+import '../../../receipt_items/presentation/screens/items_screen.dart';
 import 'transaction_search_screen.dart';
 import '../../../reports/presentation/providers/report_details_providers.dart';
 
@@ -393,13 +394,17 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
                              onPressed: () => Navigator.pop(context),
                            ),
                          ),
-                      Text(
-                        trans.navTransactions,
-                        style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimary,
+                      Expanded(
+                        child: Text(
+                          trans.navTransactions,
+                          style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                            color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const Spacer(),
+                      // Item price history (premium gate on first entry).
+                      const ItemsEntryButton(),
                       // Full-history search — opens a blank screen that can
                       // reach every transaction ever recorded, not just the
                       // month this tab is showing.

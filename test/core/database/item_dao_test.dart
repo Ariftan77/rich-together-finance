@@ -179,6 +179,47 @@ void main() {
     expect(filtered.map((s) => s.item.name), ['Susu UHT Indomilk 1L']);
   });
 
+  test('watchItemSummaries carries the latest purchase currency', () async {
+    final sgd = await addAccount(profileId, Currency.sgd);
+    await save(draft(date: DateTime(2026, 3, 1)));
+    await save(
+      draft(date: DateTime(2026, 3, 9), currency: Currency.sgd),
+      acc: sgd,
+    );
+
+    final all = await dao.watchItemSummaries(profileId, 'telur').first;
+    expect(all.single.lastCurrency, Currency.sgd);
+  });
+
+  test('updateItemLine with an empty unit clears it', () async {
+    final txId = await save(draft());
+    final milk = (await dao.itemsForTransaction(txId))[1];
+    expect(milk.unit, 'L');
+
+    await dao.updateItemLine(milk.id, unit: '  ');
+
+    expect((await dao.itemsForTransaction(txId))[1].unit, isNull);
+  });
+
+  test('itemNamesByIds keeps the requested order and profile scope', () async {
+    await save(draft());
+    final other = await addProfile('Other');
+    final otherAcc = await addAccount(other, Currency.idr);
+    await save(draft(), pid: other, acc: otherAcc);
+    final mine = await (db.select(db.itemNames)
+          ..where((n) => n.profileId.equals(profileId)))
+        .get();
+    final theirs = await (db.select(db.itemNames)
+          ..where((n) => n.profileId.equals(other)))
+        .get();
+    final ids = [mine[1].id, theirs[0].id, mine[0].id];
+
+    final names = await dao.itemNamesByIds(profileId, ids);
+
+    expect(names.map((n) => n.id), [mine[1].id, mine[0].id]);
+    expect(await dao.itemNamesByIds(profileId, const []), isEmpty);
+  });
+
   test('updateItemLine rename repoints line and alias', () async {
     final txId = await save(draft());
     final line = (await dao.itemsForTransaction(txId)).first;

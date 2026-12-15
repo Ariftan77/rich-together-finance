@@ -323,6 +323,10 @@ class AnalyticsService {
   static void trackScanSaved({required int itemCount}) =>
       _logSafe('scan_saved', {'item_count': itemCount});
 
+  /// [count] is how many items are now compared with the anchor (0-4).
+  static void trackItemCompareAdded({required int count}) =>
+      _logSafe('item_compare_added', {'count': count});
+
   // ---------------------------------------------------------------------------
   // Internal helpers
   // ---------------------------------------------------------------------------

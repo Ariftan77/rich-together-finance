@@ -565,6 +565,29 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 16,
+                          color: AppColors.adaptiveText(context, darkText: AppColors.textSecondary, lightText: AppColors.textSecondaryLight),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            trans.backupReceiptPhotosNote,
+                            key: const Key('backup-receipt-photos-note'),
+                            style: TextStyle(
+                              color: AppColors.adaptiveText(context, darkText: AppColors.textSecondary, lightText: AppColors.textSecondaryLight),
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 );
                   },

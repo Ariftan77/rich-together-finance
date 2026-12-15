@@ -27,6 +27,7 @@ import '../widgets/add_account_dialog.dart';
 import '../../../../shared/widgets/category_icon_widget.dart';
 import '../../../receipt_items/presentation/providers/receipt_providers.dart';
 import '../../../receipt_items/presentation/widgets/scan_receipt_entry_button.dart';
+import '../../../receipt_items/presentation/widgets/transaction_items_section.dart';
 
 class TransactionEntryScreen extends ConsumerStatefulWidget {
   final int? transactionId;  // If provided, edit mode
@@ -1669,6 +1670,14 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                               ),
                             ),
                           ),
+
+                          // Receipt photo + line items of a scanned transaction
+                          if (widget.transactionId != null)
+                            TransactionItemsSection(
+                              transactionId: widget.transactionId!,
+                              currency: _getCurrency(accountsAsync.valueOrNull ?? const []),
+                              photoPath: _receiptPhotoPath,
+                            ),
 
                           const SizedBox(height: 32),
 

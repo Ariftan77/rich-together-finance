@@ -104,6 +104,27 @@ class AppColors {
   // Gold text-safe variant for light mode (AA-compliant on white)
   static const Color primaryGoldTextLight = Color(0xFFB8962E);
 
+  /// Fixed line colours for multi-series charts (item price compare), one
+  /// per series in order. Light mode uses darker, AA-legible variants.
+  static const List<Color> chartSeries = [
+    primaryGold,
+    Color(0xFF5DADE2),
+    success,
+    Color(0xFFE67E9A),
+    Color(0xFFAF7AC5),
+  ];
+  static const List<Color> chartSeriesLight = [
+    primaryGoldTextLight,
+    infoLight,
+    successLight,
+    Color(0xFFDB2777),
+    Color(0xFF7C3AED),
+  ];
+
+  /// [chartSeries] for the current theme.
+  static List<Color> chartSeriesFor(BuildContext context) =>
+      themed3(context, defaultTheme: chartSeries, dark: chartSeries, light: chartSeriesLight);
+
   // ---------------------------------------------------------------------------
   // Context-aware helpers
   // ---------------------------------------------------------------------------

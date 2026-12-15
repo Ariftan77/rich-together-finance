@@ -1085,4 +1085,29 @@ class AppTranslationsEn implements AppTranslations {
   @override String get reviewItemUnit => 'Unit (optional)';
   @override String get reviewItemUnitPrice => 'Unit price';
   @override String get reviewRemoveItem => 'Remove item';
+
+  // Item prices
+  @override String get itemsTitle => 'Items';
+  @override String get itemsSearchHint => 'Search items';
+  @override String get itemsEmpty => 'No items yet. Scan a receipt to start tracking prices.';
+  @override String get itemsNoMatch => 'No items match your search';
+  @override String itemsPurchaseCount(int count) => count == 1 ? '1 purchase' : '$count purchases';
+  @override String itemsLastBought(String date) => 'Last bought $date';
+  @override String get itemsLoadFailed => 'Could not load items';
+  @override String get itemsPremiumTitle => 'Track item prices';
+  @override String get itemsPremiumDesc => 'See what you paid for each item over time and compare up to 5 items on one chart. Available with Premium.';
+  @override String get itemCompareWith => 'Compare with…';
+  @override String get itemRemoveCompare => 'Remove from comparison';
+  @override String get itemPurchases => 'Purchases';
+  @override String get itemMixedCurrency => 'These items use different currencies. Prices are shown as recorded, not converted.';
+  @override String get comparePickerTitle => 'Compare with';
+  @override String comparePickerLimit(int selected, int max) => '$selected of $max selected';
+  @override String get compareSaveFailed => 'Could not save the comparison';
+  @override String get transactionItemsAmountNote => 'Editing items does not change the transaction amount.';
+  @override String get receiptPhotoTitle => 'Receipt photo';
+  @override String get receiptPhotoMissing => 'Photo not on this device';
+  @override String get itemLineDeleteConfirm => 'Delete this item line? Its price history entry is removed too.';
+  @override String get itemLineSaveFailed => 'Could not save the item';
+  @override String get itemExistingNames => 'Existing names';
+  @override String get backupReceiptPhotosNote => 'Receipt photos stay on this device and are not included in backups.';
 }

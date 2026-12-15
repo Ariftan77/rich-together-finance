@@ -1087,4 +1087,29 @@ class AppTranslationsId implements AppTranslations {
   @override String get reviewItemUnit => 'Satuan (opsional)';
   @override String get reviewItemUnitPrice => 'Harga satuan';
   @override String get reviewRemoveItem => 'Hapus barang';
+
+  // Item prices
+  @override String get itemsTitle => 'Harga Barang';
+  @override String get itemsSearchHint => 'Cari barang';
+  @override String get itemsEmpty => 'Belum ada barang. Pindai struk untuk mulai melacak harga.';
+  @override String get itemsNoMatch => 'Tidak ada barang yang cocok';
+  @override String itemsPurchaseCount(int count) => '$count pembelian';
+  @override String itemsLastBought(String date) => 'Terakhir dibeli $date';
+  @override String get itemsLoadFailed => 'Gagal memuat barang';
+  @override String get itemsPremiumTitle => 'Lacak harga barang';
+  @override String get itemsPremiumDesc => 'Lihat harga yang kamu bayar untuk tiap barang dari waktu ke waktu dan bandingkan hingga 5 barang dalam satu grafik. Tersedia untuk Premium.';
+  @override String get itemCompareWith => 'Bandingkan dengan…';
+  @override String get itemRemoveCompare => 'Hapus dari perbandingan';
+  @override String get itemPurchases => 'Riwayat pembelian';
+  @override String get itemMixedCurrency => 'Barang-barang ini memakai mata uang berbeda. Harga ditampilkan apa adanya, tanpa konversi.';
+  @override String get comparePickerTitle => 'Bandingkan dengan';
+  @override String comparePickerLimit(int selected, int max) => '$selected dari $max dipilih';
+  @override String get compareSaveFailed => 'Gagal menyimpan perbandingan';
+  @override String get transactionItemsAmountNote => 'Mengubah barang tidak mengubah jumlah transaksi.';
+  @override String get receiptPhotoTitle => 'Foto struk';
+  @override String get receiptPhotoMissing => 'Foto tidak ada di perangkat ini';
+  @override String get itemLineDeleteConfirm => 'Hapus baris barang ini? Catatan harganya juga ikut terhapus.';
+  @override String get itemLineSaveFailed => 'Gagal menyimpan barang';
+  @override String get itemExistingNames => 'Nama yang sudah ada';
+  @override String get backupReceiptPhotosNote => 'Foto struk hanya tersimpan di perangkat ini dan tidak ikut dicadangkan.';
 }

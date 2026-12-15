@@ -171,6 +171,31 @@ class NewChip extends StatelessWidget {
   }
 }
 
+/// Whether a unit-price field keeps cents: non-IDR currencies, the user's
+/// decimal setting, or a price that has cents, so saving unchanged never
+/// rounds the price.
+bool priceInputKeepsDecimals(
+  double price,
+  Currency currency,
+  bool showDecimal,
+) => currency != Currency.idr || showDecimal || price != price.roundToDouble();
+
+/// [price] as the editable text a [CurrencyInputFormatter] field expects.
+String priceInputText(double price, Currency currency, bool decimals) =>
+    Formatters.formatCurrency(
+      price,
+      currency: currency,
+      showDecimal: decimals,
+    ).replaceAll(RegExp(r'[^\d.,]'), '');
+
+/// A price typed through [CurrencyInputFormatter] (IDR 1.000,50; others
+/// 1,000.50); null when empty. Never use `parseAmount` for typed input.
+double? parsePriceInput(String text, Currency currency) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return null;
+  return Formatters.parseCurrency(trimmed, currency: currency);
+}
+
 /// Edits name, quantity, unit and unit price; null when cancelled.
 Future<DraftItem?> showEditItemDialog(
   BuildContext context, {
@@ -199,27 +224,23 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
   late final _unit = TextEditingController(text: widget.item.unit ?? '');
   // Cents are kept for non-IDR currencies and for any price that has them,
   // so saving unchanged never rounds the price.
-  late final bool _priceDecimals = widget.currency != Currency.idr ||
-      ref.read(showDecimalProvider) ||
-      widget.item.unitPrice != widget.item.unitPrice.roundToDouble();
+  late final bool _priceDecimals = priceInputKeepsDecimals(
+    widget.item.unitPrice,
+    widget.currency,
+    ref.read(showDecimalProvider),
+  );
   late final _price = TextEditingController(
-    text: Formatters.formatCurrency(
+    text: priceInputText(
       widget.item.unitPrice,
-      currency: widget.currency,
-      showDecimal: _priceDecimals,
-    ).replaceAll(RegExp(r'[^\d.,]'), ''),
+      widget.currency,
+      _priceDecimals,
+    ),
   );
 
   static String _plain(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
-  /// The price as typed through [CurrencyInputFormatter] (IDR 1.000,50;
-  /// others 1,000.50); null when empty.
-  double? _typedPrice() {
-    final text = _price.text.trim();
-    if (text.isEmpty) return null;
-    return Formatters.parseCurrency(text, currency: widget.currency);
-  }
+  double? _typedPrice() => parsePriceInput(_price.text, widget.currency);
 
   @override
   void dispose() {

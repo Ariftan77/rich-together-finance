@@ -1060,4 +1060,29 @@ abstract class AppTranslations {
   String get reviewItemUnit;
   String get reviewItemUnitPrice;
   String get reviewRemoveItem;
+
+  // Item prices
+  String get itemsTitle;
+  String get itemsSearchHint;
+  String get itemsEmpty;
+  String get itemsNoMatch;
+  String itemsPurchaseCount(int count);
+  String itemsLastBought(String date);
+  String get itemsLoadFailed;
+  String get itemsPremiumTitle;
+  String get itemsPremiumDesc;
+  String get itemCompareWith;
+  String get itemRemoveCompare;
+  String get itemPurchases;
+  String get itemMixedCurrency;
+  String get comparePickerTitle;
+  String comparePickerLimit(int selected, int max);
+  String get compareSaveFailed;
+  String get transactionItemsAmountNote;
+  String get receiptPhotoTitle;
+  String get receiptPhotoMissing;
+  String get itemLineDeleteConfirm;
+  String get itemLineSaveFailed;
+  String get itemExistingNames;
+  String get backupReceiptPhotosNote;
 }
