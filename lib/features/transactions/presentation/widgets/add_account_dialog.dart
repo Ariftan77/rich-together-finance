@@ -16,7 +16,10 @@ import '../../../../shared/widgets/currency_picker_field.dart';
 /// Dialog for quickly creating a new account from the transaction entry screen.
 /// Returns the newly created account ID via Navigator.pop.
 class AddAccountDialog extends ConsumerStatefulWidget {
-  const AddAccountDialog({super.key});
+  /// Preselected currency; defaults to the profile's default currency.
+  final Currency? initialCurrency;
+
+  const AddAccountDialog({super.key, this.initialCurrency});
 
   @override
   ConsumerState<AddAccountDialog> createState() => _AddAccountDialogState();
@@ -32,7 +35,7 @@ class _AddAccountDialogState extends ConsumerState<AddAccountDialog> {
   @override
   void initState() {
     super.initState();
-    _selectedCurrency = ref.read(defaultCurrencyProvider);
+    _selectedCurrency = widget.initialCurrency ?? ref.read(defaultCurrencyProvider);
   }
 
   @override

@@ -195,6 +195,15 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
     return {for (final r in rows) r.rawKey: r.itemNameId};
   }
 
+  /// itemNameId -> display name, for ids that belong to [profileId].
+  Future<Map<int, String>> namesByIds(int profileId, List<int> ids) async {
+    if (ids.isEmpty) return {};
+    final rows = await (select(itemNames)
+          ..where((n) => n.profileId.equals(profileId) & n.id.isIn(ids)))
+        .get();
+    return {for (final r in rows) r.id: r.name};
+  }
+
   /// Item names ordered by most recent purchase date (unpurchased names last).
   Future<List<ItemName>> recentItemNames(int profileId, {int limit = 200}) async {
     final lastDate = transactions.date.max();

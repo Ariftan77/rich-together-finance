@@ -25,6 +25,11 @@ import '../../../../core/services/recurring_service.dart';
 import '../widgets/account_selector.dart';
 import '../widgets/add_account_dialog.dart';
 import '../../../../shared/widgets/category_icon_widget.dart';
+import '../../../../shared/widgets/glass_button.dart';
+import '../../../../shared/widgets/premium_gate_modal.dart';
+import '../../../../core/providers/service_providers.dart';
+import '../../../receipt_items/presentation/providers/receipt_providers.dart';
+import '../../../receipt_items/presentation/screens/scan_receipt_screen.dart';
 
 class TransactionEntryScreen extends ConsumerStatefulWidget {
   final int? transactionId;  // If provided, edit mode
@@ -83,6 +88,9 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
   // Debt this transaction belongs to (null for non-debt rows and for legacy
   // debt rows created before the debtId link existed)
   int? _debtId;
+
+  // Receipt photo of a scanned transaction, removed together with it.
+  String? _receiptPhotoPath;
 
   // Focus node for title field (to detect when user finishes typing)
   final _titleFocusNode = FocusNode();
@@ -212,6 +220,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
         _rawAmount = transaction.amount.toString();
         _originalAmount = transaction.amount;
         _debtId = transaction.debtId;
+        _receiptPhotoPath = transaction.receiptPhotoPath;
         
         // Format amount
         _amountController.text = Formatters.formatCurrency(
@@ -566,6 +575,35 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
     }
   }
 
+  /// Scan flow for a new expense. On save, closes this screen as well.
+  Future<void> _openReceiptScan() async {
+    FocusScope.of(context).unfocus();
+    final trans = ref.read(translationsProvider);
+    // Premium may have lapsed since the button was built.
+    ref.invalidate(premiumStatusProvider);
+    if (!ref.read(premiumStatusProvider)) {
+      final unlocked = await showPremiumGateModal(
+        context,
+        ref,
+        title: trans.scanPremiumTitle,
+        description: trans.scanPremiumDesc,
+        icon: Icons.document_scanner_outlined,
+      );
+      if (!unlocked || !mounted) return;
+      ref.invalidate(premiumStatusProvider);
+      ref.invalidate(receiptScanEnabledProvider);
+    }
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final txId = await navigator.push<int>(
+      MaterialPageRoute(builder: (_) => const ScanReceiptScreen()),
+    );
+    if (txId == null || !mounted) return;
+    messenger.showSnackBar(SnackBar(content: Text(trans.reviewSaved)));
+    navigator.pop(true);
+  }
+
   Future<void> _deleteTransaction() async {
     if (widget.transactionId == null) return;
 
@@ -629,6 +667,11 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
     try {
       final dao = ref.read(transactionDaoProvider);
       await dao.deleteTransaction(widget.transactionId!);
+      // Only after the row (and its items) are gone; a missing file is fine
+      // and a file error must not stop the debt clean-up below.
+      try {
+        await ref.read(receiptPhotoStoreProvider).delete(_receiptPhotoPath);
+      } catch (_) {}
 
       final title = _titleController.text;
       final profileId = ref.read(activeProfileIdProvider);
@@ -1146,6 +1189,21 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                         highlightValue: TransactionType.expense,
                       ),
                     ),
+
+                    if (widget.transactionId == null &&
+                        _selectedType == TransactionType.expense &&
+                        ref.watch(receiptScanEnabledProvider)) ...[
+                      const SizedBox(height: 12),
+                      GlassButton(
+                        key: const Key('entry-scan-receipt'),
+                        text: trans.scanReceiptAction,
+                        icon: Icons.document_scanner_outlined,
+                        size: GlassButtonSize.small,
+                        isPrimary: false,
+                        isFullWidth: true,
+                        onPressed: _openReceiptScan,
+                      ),
+                    ],
 
                     const SizedBox(height: 20),
 

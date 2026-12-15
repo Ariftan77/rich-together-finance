@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/providers/service_providers.dart';
@@ -26,6 +29,21 @@ final receiptScanEnabledProvider = Provider<bool>((ref) {
   final premium = ref.watch(premiumStatusProvider);
   return premium && RemoteConfigService().receiptScanEnabled;
 });
+
+/// Opens the camera or gallery; null when the user cancels.
+final receiptImagePickerProvider = Provider<Future<XFile?> Function(ImageSource)>(
+  (ref) => (source) => ImagePicker().pickImage(source: source),
+);
+
+/// Compresses a picked photo into the JPEG the server accepts.
+final receiptImagePreparerProvider = Provider<Future<Uint8List> Function(XFile)>(
+  (ref) => prepareImage,
+);
+
+/// Resolves the identity sent with each scan-receipt call.
+final scanIdentityProvider = Provider<Future<Map<String, dynamic>> Function()>(
+  (ref) => scanIdentity,
+);
 
 /// The one identity field the scan-receipt function expects: `user_id` when
 /// signed in, otherwise the same temporary id [IapService] sends.
