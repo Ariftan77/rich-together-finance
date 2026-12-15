@@ -1110,4 +1110,6 @@ class AppTranslationsEn implements AppTranslations {
   @override String get itemLineSaveFailed => 'Could not save the item';
   @override String get itemExistingNames => 'Existing names';
   @override String get backupReceiptPhotosNote => 'Receipt photos stay on this device and are not included in backups.';
+  @override String get itemsTypeLocked => 'This transaction has receipt items, so it stays an expense.';
+  @override String itemsWalletCurrencyLocked(String code) => 'Item prices are in $code, so only $code wallets can be chosen.';
 }

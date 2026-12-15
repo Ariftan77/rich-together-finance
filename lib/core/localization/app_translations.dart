@@ -1085,4 +1085,6 @@ abstract class AppTranslations {
   String get itemLineSaveFailed;
   String get itemExistingNames;
   String get backupReceiptPhotosNote;
+  String get itemsTypeLocked;
+  String itemsWalletCurrencyLocked(String code);
 }

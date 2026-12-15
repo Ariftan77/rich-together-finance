@@ -1112,4 +1112,6 @@ class AppTranslationsId implements AppTranslations {
   @override String get itemLineSaveFailed => 'Gagal menyimpan barang';
   @override String get itemExistingNames => 'Nama yang sudah ada';
   @override String get backupReceiptPhotosNote => 'Foto struk hanya tersimpan di perangkat ini dan tidak ikut dicadangkan.';
+  @override String get itemsTypeLocked => 'Transaksi ini memiliki daftar barang, jadi tetap sebagai pengeluaran.';
+  @override String itemsWalletCurrencyLocked(String code) => 'Harga barang dalam $code, jadi hanya dompet $code yang bisa dipilih.';
 }

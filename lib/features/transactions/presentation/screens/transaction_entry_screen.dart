@@ -25,6 +25,7 @@ import '../../../../core/services/recurring_service.dart';
 import '../widgets/account_selector.dart';
 import '../widgets/add_account_dialog.dart';
 import '../../../../shared/widgets/category_icon_widget.dart';
+import '../../../receipt_items/presentation/providers/item_providers.dart';
 import '../../../receipt_items/presentation/providers/receipt_providers.dart';
 import '../../../receipt_items/presentation/widgets/scan_receipt_entry_button.dart';
 import '../../../receipt_items/presentation/widgets/transaction_items_section.dart';
@@ -89,6 +90,11 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
 
   // Receipt photo of a scanned transaction, removed together with it.
   String? _receiptPhotoPath;
+
+  // Item prices are read in the wallet's currency, so a transaction with
+  // receipt items keeps a wallet of its original currency and stays an expense.
+  Currency? _itemsCurrency;
+  bool _hasItems = false;
 
   // Focus node for title field (to detect when user finishes typing)
   final _titleFocusNode = FocusNode();
@@ -219,6 +225,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
         _originalAmount = transaction.amount;
         _debtId = transaction.debtId;
         _receiptPhotoPath = transaction.receiptPhotoPath;
+        _itemsCurrency = currency;
         
         // Format amount
         _amountController.text = Formatters.formatCurrency(
@@ -854,6 +861,12 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
     final oldIndex = _typeOptions.indexOf(_selectedType);
     final newIndex = _typeOptions.indexOf(newType);
     if (oldIndex == newIndex) return;
+    if (_hasItems && newType != TransactionType.expense) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(ref.read(translationsProvider).itemsTypeLocked)));
+      return;
+    }
     setState(() {
       _selectedType = newType;
     });
@@ -893,6 +906,10 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
     final isLight = themeMode == AppThemeMode.light || (themeMode == AppThemeMode.system && MediaQuery.platformBrightnessOf(context) == Brightness.light);
     final selectedId = isToAccount ? _selectedToAccountId : _selectedAccountId;
     final selectedAccount = accounts.where((a) => a.id == selectedId).firstOrNull;
+    final lockedCurrency = !isToAccount && _hasItems ? _itemsCurrency : null;
+    final choices = lockedCurrency == null
+        ? accounts
+        : accounts.where((a) => a.currency == lockedCurrency).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -923,7 +940,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                   ),
                 ),
                 child: AccountSelector(
-                  accounts: accounts,
+                  accounts: choices,
                   selectedAccountId: selectedId,
                   showDecimal: ref.read(showDecimalProvider),
                   onAccountSelected: (id) {
@@ -935,7 +952,10 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                       }
                     });
                   },
-                  onAddNew: () => _openAddAccountDialog(isToAccount: isToAccount),
+                  // A new wallet could have another currency.
+                  onAddNew: lockedCurrency != null
+                      ? null
+                      : () => _openAddAccountDialog(isToAccount: isToAccount),
                 ),
               ),
             );
@@ -977,6 +997,17 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
             ),
           ),
         ),
+        if (lockedCurrency != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, top: 6),
+            child: Text(
+              ref.read(translationsProvider).itemsWalletCurrencyLocked(lockedCurrency.code),
+              style: TextStyle(
+                color: isLight ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.6),
+                fontSize: 12,
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -992,6 +1023,8 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
 
     final accountsAsync = ref.watch(accountsStreamProvider);
     final categoriesAsync = ref.watch(categoriesStreamProvider);
+    _hasItems = widget.transactionId != null &&
+        (ref.watch(transactionItemsProvider(widget.transactionId!)).valueOrNull?.isNotEmpty ?? false);
 
     return Scaffold(
       backgroundColor: Colors.transparent, // const Color(0xFF221D10),
