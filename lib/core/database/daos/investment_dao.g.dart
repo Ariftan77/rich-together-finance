@@ -14,4 +14,7 @@ mixin _$InvestmentDaoMixin on DatabaseAccessor<AppDatabase> {
   $TransactionsTable get transactions => attachedDatabase.transactions;
   $InvestmentSnapshotsTable get investmentSnapshots =>
       attachedDatabase.investmentSnapshots;
+  $ItemNamesTable get itemNames => attachedDatabase.itemNames;
+  $TransactionItemsTable get transactionItems =>
+      attachedDatabase.transactionItems;
 }

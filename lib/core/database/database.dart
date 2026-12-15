@@ -625,6 +625,10 @@ class AppDatabase extends _$AppDatabase {
         await (delete(budgetCategories)..where((bc) => bc.budgetId.equals(b.id))).go();
       }
 
+      await (delete(itemComparisons)..where((c) => c.profileId.equals(profileId))).go();
+      await (delete(itemAliases)..where((a) => a.profileId.equals(profileId))).go();
+      await (delete(transactionItems)..where((i) => i.profileId.equals(profileId))).go();
+      await (delete(itemNames)..where((n) => n.profileId.equals(profileId))).go();
       await (delete(transactions)..where((t) => t.profileId.equals(profileId))).go();
       await (delete(recurring)..where((r) => r.profileId.equals(profileId))).go();
       await (delete(budgets)..where((b) => b.profileId.equals(profileId))).go();
@@ -645,6 +649,10 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       // 1. Delete all data from all tables
       // Order matters due to foreign key constraints (delete children first)
+      await delete(itemComparisons).go();
+      await delete(itemAliases).go();
+      await delete(transactionItems).go();
+      await delete(itemNames).go();
       await delete(transactions).go();
       await delete(investmentTransactions).go();
       await delete(recurring).go();

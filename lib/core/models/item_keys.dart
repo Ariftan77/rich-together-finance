@@ -10,15 +10,19 @@ String storeKeyOf(String? store) {
   return normalized.replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '');
 }
 
-final RegExp _trailingPriceQty = RegExp(r'\s+[\d.,x×@]+$');
+final RegExp _trailingPriceToken = RegExp(r'\s+(?:\d+[.,][\d.,]*|[\d.,]*[x×@][\d.,x×@]*)$');
+final RegExp _trailingQuantity = RegExp(r'\s+\d{1,2}$');
 
 /// Key for a raw receipt line with trailing price/quantity tokens removed.
+/// Bare size numbers ('Aqua 600') are kept; a lone 1-2 digit quantity is
+/// stripped only when a price token was stripped before it.
 String rawKeyOf(String raw) {
   var key = normalizeItemName(raw);
-  var previous = '';
-  while (key != previous) {
-    previous = key;
-    key = key.replaceFirst(_trailingPriceQty, '');
+  var strippedPrice = false;
+  while (_trailingPriceToken.hasMatch(key)) {
+    key = key.replaceFirst(_trailingPriceToken, '');
+    strippedPrice = true;
   }
+  if (strippedPrice) key = key.replaceFirst(_trailingQuantity, '');
   return key;
 }

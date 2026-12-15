@@ -220,8 +220,15 @@ class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDao
   /// Delete every transaction linked to a debt (creation + payments).
   /// Used when the debt record itself is removed, so no orphan rows keep
   /// affecting account balances.
-  Future<int> deleteTransactionsByDebt(int debtId) =>
-      (delete(transactions)..where((t) => t.debtId.equals(debtId))).go();
+  Future<int> deleteTransactionsByDebt(int debtId) => transaction(() async {
+        final ids = (await (select(transactions)..where((t) => t.debtId.equals(debtId))).get())
+            .map((t) => t.id)
+            .toList();
+        if (ids.isNotEmpty) {
+          await (delete(transactionItems)..where((i) => i.transactionId.isIn(ids))).go();
+        }
+        return (delete(transactions)..where((t) => t.debtId.equals(debtId))).go();
+      });
 
   /// Legacy fallback: find a transaction that likely matches a debt creation.
   /// Matches on accountId, amount, and approximate time.

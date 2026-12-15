@@ -82,6 +82,9 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
       if (account == null) {
         throw StateError('Account $accountId not found for profile $profileId');
       }
+      if (account.currency != draft.currency) {
+        throw StateError('Account currency does not match receipt currency');
+      }
 
       final now = DateTime.now();
       var categoryId = draft.categoryId;
