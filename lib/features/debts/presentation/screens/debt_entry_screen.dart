@@ -20,6 +20,7 @@ import '../../../../shared/widgets/glass_card.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/calculator_bottom_sheet.dart';
 import '../../../transactions/presentation/widgets/account_selector.dart';
+import '../widgets/debt_purchase_section.dart';
 
 
 class DebtEntryScreen extends ConsumerStatefulWidget {
@@ -42,6 +43,11 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
   DateTime? _dueDate;
   DateTime _creationDate = DateTime.now();
   int? _selectedAccountId; // For transaction creation
+  // Optional "What did you buy?" expense (I owe + account only)
+  final _purchaseTitleController = TextEditingController();
+  int? _purchaseCategoryId;
+  int? _purchaseAccountId; // edit mode: account of the debtIn row
+  bool _hasPurchaseExpense = false;
   bool _isLoading = false;
 
   // Person name suggestions
@@ -66,7 +72,35 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
     }
     _personController.addListener(_onNameChanged);
     _loadFrequentNames();
+    if (widget.debt != null) _loadPurchaseExpense();
   }
+
+  Future<void> _loadPurchaseExpense() async {
+    final debt = widget.debt!;
+    final dao = ref.read(transactionDaoProvider);
+    final creation = await dao.getDebtCreationTransaction(
+      debt.id,
+      legacyAccountId: debt.creationAccountId,
+      legacyAmount: debt.amount,
+      legacyDate: debt.createdAt,
+    );
+    final expense = await dao.getDebtPurchaseExpense(debt.id);
+    if (!mounted) return;
+    setState(() {
+      _purchaseAccountId = creation?.accountId;
+      if (expense != null) {
+        _hasPurchaseExpense = true;
+        _purchaseTitleController.text = expense.title ?? '';
+        _purchaseCategoryId = expense.categoryId;
+      }
+    });
+  }
+
+  /// The purchase section only applies to "I owe" debts that moved money
+  /// through an account, since the expense needs an account to live on.
+  bool get _showPurchaseSection =>
+      _selectedType == DebtType.payable &&
+      (widget.debt == null ? _selectedAccountId : _purchaseAccountId) != null;
 
   void _onNameChanged() {
     final text = _personController.text.trim();
@@ -105,6 +139,7 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
     _personController.removeListener(_onNameChanged);
     _personController.dispose();
     _noteController.dispose();
+    _purchaseTitleController.dispose();
     super.dispose();
   }
 
@@ -169,101 +204,133 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
       final amount = _rawAmount;
       final debtDao = ref.read(debtDaoProvider);
 
-      if (widget.debt == null) {
-        final profileId = ref.read(activeProfileIdProvider);
-        if (profileId == null) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                  content: Text(
-                      'No active profile. Please set up a profile first.')),
+      final activeProfileId = ref.read(activeProfileIdProvider);
+      if (widget.debt == null && activeProfileId == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text(
+                    'No active profile. Please set up a profile first.')),
+          );
+        }
+        return;
+      }
+
+      // Debt, its balance row and the optional purchase expense commit together.
+      await ref.read(databaseProvider).transaction(() async {
+        if (widget.debt == null) {
+          final profileId = activeProfileId!;
+
+          // 1. Create Debt
+          final now = DateTime.now();
+          final newDebtId = await debtDao.createDebt(
+            DebtsCompanion(
+              profileId: drift.Value(profileId),
+              type: drift.Value(_selectedType),
+              personName: drift.Value(_personController.text.trim()),
+              amount: drift.Value(amount),
+              currency: drift.Value(_selectedCurrency),
+              dueDate: drift.Value(_dueDate),
+              note: drift.Value(_noteController.text.trim()),
+              isSettled: const drift.Value(false),
+              paidAmount: const drift.Value(0.0),
+              createdAt: drift.Value(_creationDate),
+              updatedAt: drift.Value(now),
+              creationAccountId: drift.Value(_selectedAccountId),
+            ),
+          );
+
+          AnalyticsService.logFirstDebtCreated();
+
+          // 2. Create Transaction (Balance Impact) — only if account was selected
+          if (_selectedAccountId != null) {
+            final transactionDao = ref.read(transactionDaoProvider);
+            await transactionDao.insertTransaction(
+              TransactionsCompanion(
+                profileId: drift.Value(profileId),
+                accountId: drift.Value(_selectedAccountId!),
+                type: drift.Value(_selectedType == DebtType.payable
+                    ? TransactionType.debtIn // I owe someone -> I got money -> adds to balance
+                    : TransactionType.debtOut), // Owed to me -> I gave money -> subtracts from balance
+                amount: drift.Value(amount),
+                title: drift.Value('Debt: ${_personController.text.trim()}'),
+                note: drift.Value(_noteController.text.trim()),
+                date: drift.Value(_creationDate),
+                createdAt: drift.Value(_creationDate),
+                debtId: drift.Value(newDebtId),
+              ),
+            );
+
+            if (_selectedType == DebtType.payable) {
+              await transactionDao.saveDebtPurchaseExpense(
+                debtId: newDebtId,
+                profileId: profileId,
+                accountId: _selectedAccountId!,
+                amount: amount,
+                date: _creationDate,
+                title: _purchaseTitleController.text,
+                categoryId: _purchaseCategoryId,
+                note: _noteController.text.trim(),
+              );
+            }
+          }
+
+        } else {
+          // Edit mode - update debt only
+          await debtDao.updateDebt(
+            widget.debt!.copyWith(
+              type: _selectedType,
+              personName: _personController.text.trim(),
+              amount: amount,
+              currency: _selectedCurrency,
+              dueDate: drift.Value(_dueDate),
+              note: drift.Value(_noteController.text.trim()),
+              updatedAt: DateTime.now(),
+            ),
+          );
+
+          // Update the linked creation transaction if type or amount changed.
+          // Resolved by debtId; the account/amount/date args only serve legacy
+          // rows created before the debtId link existed.
+          final transactionDao = ref.read(transactionDaoProvider);
+          final oldTx = await transactionDao.getDebtCreationTransaction(
+            widget.debt!.id,
+            legacyAccountId: widget.debt!.creationAccountId,
+            legacyAmount: widget.debt!.amount,
+            legacyDate: widget.debt!.createdAt,
+          );
+
+          if (oldTx != null) {
+            await transactionDao.updateTransaction(
+              oldTx.id,
+              TransactionsCompanion(
+                type: drift.Value(_selectedType == DebtType.payable
+                    ? TransactionType.debtIn
+                    : TransactionType.debtOut),
+                amount: drift.Value(amount),
+                title: drift.Value('Debt: ${_personController.text.trim()}'),
+                note: drift.Value(_noteController.text.trim()),
+                // Backfill the link for legacy rows matched by heuristic
+                debtId: drift.Value(widget.debt!.id),
+              ),
+            );
+
+            // Clearing the title or switching to "Owed to me" removes it.
+            await transactionDao.saveDebtPurchaseExpense(
+              debtId: widget.debt!.id,
+              profileId: widget.debt!.profileId,
+              accountId: oldTx.accountId,
+              amount: amount,
+              date: oldTx.date,
+              title: _selectedType == DebtType.payable
+                  ? _purchaseTitleController.text
+                  : null,
+              categoryId: _purchaseCategoryId,
+              note: _noteController.text.trim(),
             );
           }
-          return;
         }
-
-        // 1. Create Debt
-        final now = DateTime.now();
-        final newDebtId = await debtDao.createDebt(
-          DebtsCompanion(
-            profileId: drift.Value(profileId),
-            type: drift.Value(_selectedType),
-            personName: drift.Value(_personController.text.trim()),
-            amount: drift.Value(amount),
-            currency: drift.Value(_selectedCurrency),
-            dueDate: drift.Value(_dueDate),
-            note: drift.Value(_noteController.text.trim()),
-            isSettled: const drift.Value(false),
-            paidAmount: const drift.Value(0.0),
-            createdAt: drift.Value(_creationDate),
-            updatedAt: drift.Value(now),
-            creationAccountId: drift.Value(_selectedAccountId),
-          ),
-        );
-
-        AnalyticsService.logFirstDebtCreated();
-
-        // 2. Create Transaction (Balance Impact) — only if account was selected
-        if (_selectedAccountId != null) {
-          final transactionDao = ref.read(transactionDaoProvider);
-          await transactionDao.insertTransaction(
-            TransactionsCompanion(
-              profileId: drift.Value(profileId),
-              accountId: drift.Value(_selectedAccountId!),
-              type: drift.Value(_selectedType == DebtType.payable
-                  ? TransactionType.debtIn // I owe someone -> I got money -> adds to balance
-                  : TransactionType.debtOut), // Owed to me -> I gave money -> subtracts from balance
-              amount: drift.Value(amount),
-              title: drift.Value('Debt: ${_personController.text.trim()}'),
-              note: drift.Value(_noteController.text.trim()),
-              date: drift.Value(_creationDate),
-              createdAt: drift.Value(_creationDate),
-              debtId: drift.Value(newDebtId),
-            ),
-          );
-        }
-
-      } else {
-        // Edit mode - update debt only
-        await debtDao.updateDebt(
-          widget.debt!.copyWith(
-            type: _selectedType,
-            personName: _personController.text.trim(),
-            amount: amount,
-            currency: _selectedCurrency,
-            dueDate: drift.Value(_dueDate),
-            note: drift.Value(_noteController.text.trim()),
-            updatedAt: DateTime.now(),
-          ),
-        );
-
-        // Update the linked creation transaction if type or amount changed.
-        // Resolved by debtId; the account/amount/date args only serve legacy
-        // rows created before the debtId link existed.
-        final transactionDao = ref.read(transactionDaoProvider);
-        final oldTx = await transactionDao.getDebtCreationTransaction(
-          widget.debt!.id,
-          legacyAccountId: widget.debt!.creationAccountId,
-          legacyAmount: widget.debt!.amount,
-          legacyDate: widget.debt!.createdAt,
-        );
-
-        if (oldTx != null) {
-          await transactionDao.updateTransaction(
-            oldTx.id,
-            TransactionsCompanion(
-              type: drift.Value(_selectedType == DebtType.payable
-                  ? TransactionType.debtIn
-                  : TransactionType.debtOut),
-              amount: drift.Value(amount),
-              title: drift.Value('Debt: ${_personController.text.trim()}'),
-              note: drift.Value(_noteController.text.trim()),
-              // Backfill the link for legacy rows matched by heuristic
-              debtId: drift.Value(widget.debt!.id),
-            ),
-          );
-        }
-      }
+      });
 
       if (mounted) Navigator.pop(context);
     } catch (e) {
@@ -719,6 +786,17 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+
+                    if (_showPurchaseSection) ...[
+                      DebtPurchaseSection(
+                        titleController: _purchaseTitleController,
+                        categoryId: _purchaseCategoryId,
+                        onCategoryChanged: (id) =>
+                            setState(() => _purchaseCategoryId = id),
+                        initiallyExpanded: _hasPurchaseExpense,
                       ),
                       const SizedBox(height: 24),
                     ],
