@@ -1117,4 +1117,7 @@ class AppTranslationsId implements AppTranslations {
   @override String get itemNameRequired => 'Isi nama barang';
   @override String get itemQtyInvalid => 'Isi jumlah lebih dari 0';
   @override String get itemPriceInvalid => 'Isi harga yang valid';
+  @override String get axisThousandSuffix => 'rb';
+  @override String get axisMillionSuffix => 'jt';
+  @override String get axisBillionSuffix => 'M';
 }

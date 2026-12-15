@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/database/daos/item_dao.dart';
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/models/enums.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
@@ -24,6 +25,19 @@ String? formatChangePct(double? pct) {
 /// Money with the currency symbol; cents appear whenever the price has them.
 String formatItemPrice(double value, Currency currency, bool showDecimal) =>
     '${currency.symbol} ${Formatters.formatCurrency(value, currency: currency, showDecimal: showDecimal || value != value.roundToDouble())}';
+
+/// Axis labels only need magnitude: 82000 -> 82K (EN) / 82rb (ID).
+String compactAxisLabel(double value, AppTranslations trans, String locale) {
+  final abs = value.abs();
+  final decimalSep = locale == 'id' ? ',' : '.';
+  String trim(double v) => (v - v.roundToDouble()).abs() < 0.05
+      ? v.round().toString()
+      : v.toStringAsFixed(1).replaceFirst('.', decimalSep);
+  if (abs >= 1e9) return '${trim(value / 1e9)}${trans.axisBillionSuffix}';
+  if (abs >= 1e6) return '${trim(value / 1e6)}${trans.axisMillionSuffix}';
+  if (abs >= 1e3) return '${trim(value / 1e3)}${trans.axisThousandSuffix}';
+  return trim(value);
+}
 
 /// Unit price over time, one line per item (anchor first).
 class ItemPriceChart extends ConsumerWidget {
@@ -121,7 +135,7 @@ class ItemPriceChart extends ConsumerWidget {
                         return const SizedBox.shrink();
                       }
                       return Text(
-                        _compact(value),
+                        compactAxisLabel(value, trans, locale),
                         style: TextStyle(color: muted, fontSize: 10),
                       );
                     },
@@ -286,18 +300,6 @@ class ItemPriceChart extends ConsumerWidget {
           ),
       ],
     );
-  }
-
-  /// Axis labels only need magnitude: 82000 -> 82K.
-  static String _compact(double value) {
-    final abs = value.abs();
-    String trim(double v) => (v - v.roundToDouble()).abs() < 0.05
-        ? v.round().toString()
-        : v.toStringAsFixed(1);
-    if (abs >= 1e9) return '${trim(value / 1e9)}B';
-    if (abs >= 1e6) return '${trim(value / 1e6)}M';
-    if (abs >= 1e3) return '${trim(value / 1e3)}K';
-    return trim(value);
   }
 }
 

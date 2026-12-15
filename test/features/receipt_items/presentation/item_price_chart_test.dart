@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:rich_together/core/database/database.dart';
+import 'package:rich_together/core/localization/translations_en.dart';
+import 'package:rich_together/core/localization/translations_id.dart';
 import 'package:rich_together/core/models/enums.dart';
 import 'package:rich_together/features/receipt_items/presentation/providers/item_providers.dart';
 import 'package:rich_together/features/receipt_items/presentation/widgets/item_price_chart.dart';
@@ -24,6 +26,24 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  group('compactAxisLabel', () {
+    test('English keeps K / M / B', () {
+      final en = AppTranslationsEn();
+      expect(compactAxisLabel(950, en, 'en'), '950');
+      expect(compactAxisLabel(82000, en, 'en'), '82K');
+      expect(compactAxisLabel(1500000, en, 'en'), '1.5M');
+      expect(compactAxisLabel(2000000000, en, 'en'), '2B');
+    });
+
+    test('Indonesian uses rb / jt / M with a decimal comma', () {
+      final id = AppTranslationsId();
+      expect(compactAxisLabel(950, id, 'id'), '950');
+      expect(compactAxisLabel(82000, id, 'id'), '82rb');
+      expect(compactAxisLabel(1500000, id, 'id'), '1,5jt');
+      expect(compactAxisLabel(2000000000, id, 'id'), '2M');
+    });
+  });
 
   final telur = ItemSeries(
     item: itemName(1, 'Telur Ayam Negeri 10S'),

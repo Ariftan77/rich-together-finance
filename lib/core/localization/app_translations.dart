@@ -1090,4 +1090,7 @@ abstract class AppTranslations {
   String get itemNameRequired;
   String get itemQtyInvalid;
   String get itemPriceInvalid;
+  String get axisThousandSuffix;
+  String get axisMillionSuffix;
+  String get axisBillionSuffix;
 }

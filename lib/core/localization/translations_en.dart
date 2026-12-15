@@ -1115,4 +1115,7 @@ class AppTranslationsEn implements AppTranslations {
   @override String get itemNameRequired => 'Enter an item name';
   @override String get itemQtyInvalid => 'Enter a quantity above 0';
   @override String get itemPriceInvalid => 'Enter a valid price';
+  @override String get axisThousandSuffix => 'K';
+  @override String get axisMillionSuffix => 'M';
+  @override String get axisBillionSuffix => 'B';
 }
