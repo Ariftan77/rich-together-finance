@@ -15,6 +15,10 @@
 //   AI_BASE_URL, AI_API_KEY  — when AI_PROVIDER=openai_compatible
 //   AI_PROVIDER_LABEL        — consent-sheet label (required for openai_compatible)
 //   SCAN_GLOBAL_MONTHLY_CAP  — max successful scans per UTC+7 month, all users
+//
+// Optional secrets:
+//   SCAN_GLOBAL_DAILY_CAP    — max successful scans per UTC+7 day, all users;
+//                              unset/blank/invalid = no daily cap
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — injected by the Supabase runtime
 //
 // Misconfiguration fails closed: every request gets 503 temporarily_unavailable.
@@ -23,6 +27,7 @@
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 import { type Db, makeHandler } from './handler.ts';
+import { parseDailyCap } from './limits.ts';
 import { providerFromEnv } from './providers.ts';
 
 // No generated DB types in this repo; queries are typed by the casts below.
@@ -178,13 +183,19 @@ function buildHandler(): (req: Request) => Promise<Response> {
     throw new Error('SCAN_GLOBAL_MONTHLY_CAP must be a positive integer');
   }
 
+  const rawDailyCap = Deno.env.get('SCAN_GLOBAL_DAILY_CAP');
+  const dailyCap = parseDailyCap(rawDailyCap);
+  if (dailyCap === null && rawDailyCap?.trim()) {
+    console.warn('[scan-receipt] SCAN_GLOBAL_DAILY_CAP is not a positive integer; no daily cap');
+  }
+
   const { provider, label } = providerFromEnv();
   const client = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
 
   return makeHandler({
     db: supabaseDb(client),
     provider,
-    env: { providerLabel: label, globalCap },
+    env: { providerLabel: label, globalCap, dailyCap },
     now: () => new Date(),
   });
 }

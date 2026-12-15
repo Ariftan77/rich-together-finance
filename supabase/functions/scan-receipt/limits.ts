@@ -1,7 +1,7 @@
 // =============================================================================
 // Spend caps and rate limit for scan-receipt.
 // =============================================================================
-// Month = calendar month in UTC+7 (WIB). Counts come from scan_usage; the
+// Month/day = calendar month/day in UTC+7 (WIB). Counts come from scan_usage; the
 // per-minute rate limit comes from scan_requests.
 //
 // checkLimits records the current request in scan_requests *before* counting,
@@ -39,6 +39,25 @@ export function monthStartUtc7(now: Date): Date {
   return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), 1) - UTC7_MS);
 }
 
+/** 00:00 today in UTC+7, as an absolute instant. */
+export function dayStartUtc7(now: Date): Date {
+  const shifted = new Date(now.getTime() + UTC7_MS);
+  return new Date(
+    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - UTC7_MS,
+  );
+}
+
+/**
+ * SCAN_GLOBAL_DAILY_CAP is optional: unset, blank or anything but a positive
+ * integer means no daily cap (unlike the monthly cap, which fails closed).
+ */
+export function parseDailyCap(raw: string | undefined): number | null {
+  const trimmed = raw?.trim() ?? '';
+  if (!/^\d+$/.test(trimmed)) return null;
+  const cap = Number(trimmed);
+  return Number.isSafeInteger(cap) && cap > 0 ? cap : null;
+}
+
 /** Start of the next UTC+7 calendar month. */
 export function nextMonthStartUtc7(now: Date): Date {
   const shifted = new Date(now.getTime() + UTC7_MS);
@@ -60,6 +79,7 @@ export async function checkLimits(
   ident: Ident,
   now: Date,
   globalCap: number,
+  dailyCap: number | null = null,
 ): Promise<LimitResult> {
   const key = rateKey(ident);
   await db.recordRequest(key, now);
@@ -94,6 +114,23 @@ export async function checkLimits(
       `[scan-receipt] ALERT global monthly cap reached: ${globalUsed}/${globalCap} successful scans`,
     );
     return { ok: false, reason: 'temporarily_unavailable', resetsAt, scansLeft, failedLeft };
+  }
+
+  if (dailyCap !== null) {
+    const dayStart = dayStartUtc7(now);
+    const dailyUsed = await db.globalSuccessCount(dayStart);
+    if (dailyUsed >= dailyCap) {
+      console.error(
+        `[scan-receipt] ALERT global daily cap reached: ${dailyUsed}/${dailyCap} successful scans`,
+      );
+      return {
+        ok: false,
+        reason: 'temporarily_unavailable',
+        resetsAt: new Date(dayStart.getTime() + DAY_MS).toISOString(),
+        scansLeft,
+        failedLeft,
+      };
+    }
   }
 
   return { ok: true, scansLeft, failedLeft };

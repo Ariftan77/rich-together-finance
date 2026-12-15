@@ -11,7 +11,7 @@ import { assert, assertEquals } from 'https://deno.land/std@0.208.0/assert/mod.t
 
 import { type Db, makeHandler, type UsageRow } from '../handler.ts';
 import { isPremium } from '../premium.ts';
-import { monthStartUtc7 } from '../limits.ts';
+import { dayStartUtc7, monthStartUtc7, parseDailyCap } from '../limits.ts';
 import type { AiProvider } from '../providers.ts';
 import { geminiProvider, openAiCompatibleProvider } from '../providers.ts';
 import { validateAiOutput } from '../schema.ts';
@@ -157,11 +157,16 @@ function premiumTempState(): StubState {
   return s;
 }
 
-function handlerFor(state: StubState, provider: AiProvider = okProvider(), globalCap = 10000) {
+function handlerFor(
+  state: StubState,
+  provider: AiProvider = okProvider(),
+  globalCap = 10000,
+  dailyCap: number | null = null,
+) {
   return makeHandler({
     db: buildDb(state),
     provider,
-    env: { providerLabel: 'Google Gemini', globalCap },
+    env: { providerLabel: 'Google Gemini', globalCap, dailyCap },
     now: () => NOW,
   });
 }
@@ -577,6 +582,110 @@ Deno.test('status when global cap is reached reports temporarily_unavailable', a
   );
   assertEquals(res.status, 200);
   const body = await res.json();
+  assertEquals(body.available, false);
+  assertEquals(body.reason, 'temporarily_unavailable');
+});
+
+// ---------------------------------------------------------------------------
+// Optional global daily cap (SCAN_GLOBAL_DAILY_CAP)
+// ---------------------------------------------------------------------------
+
+function seedOthers(state: StubState, n: number, at = NOW) {
+  for (let i = 0; i < n; i++) {
+    state.usage.push({
+      id: `other-day-${i}-${state.usage.length}`,
+      user_id: `other-${i}`,
+      temporary_user_id: null,
+      created_at: at,
+      outcome: 'success',
+      provider: 'gemini',
+      model: 'test-model',
+      input_tokens: 0,
+      output_tokens: 0,
+    });
+  }
+}
+
+async function captureErrors(fn: () => Promise<void>): Promise<string[]> {
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => {
+    logged.push(args.map(String).join(' '));
+  };
+  try {
+    await fn();
+  } finally {
+    console.error = original;
+  }
+  return logged;
+}
+
+Deno.test('parseDailyCap: unset, blank or invalid means no daily cap', () => {
+  for (const raw of [undefined, '', '   ', 'abc', '0', '-5', '1.5', '60abc']) {
+    assertEquals(parseDailyCap(raw), null, `raw=${raw}`);
+  }
+  assertEquals(parseDailyCap('60'), 60);
+  assertEquals(parseDailyCap(' 60 '), 60);
+});
+
+Deno.test('dayStartUtc7 is 00:00 today in UTC+7', () => {
+  assertEquals(dayStartUtc7(NOW).toISOString(), '2026-12-14T17:00:00.000Z');
+  // 2026-12-14 17:30 UTC is already 2026-12-15 00:30 in UTC+7.
+  assertEquals(
+    dayStartUtc7(new Date('2026-12-14T17:30:00.000Z')).toISOString(),
+    '2026-12-14T17:00:00.000Z',
+  );
+});
+
+Deno.test('no daily cap configured: heavy usage today has no effect', async () => {
+  const state = premiumTempState();
+  seedOthers(state, 500);
+  const res = await handlerFor(state, okProvider(), 10000, null)(post(scanBody()));
+  assertEquals(res.status, 200);
+});
+
+Deno.test('daily cap 60: 59 successes today allows a scan', async () => {
+  const state = premiumTempState();
+  seedOthers(state, 59);
+  const res = await handlerFor(state, okProvider(), 10000, 60)(post(scanBody()));
+  assertEquals(res.status, 200);
+});
+
+Deno.test('daily cap 60: 60 successes today blocks with temporarily_unavailable and an ALERT', async () => {
+  const state = premiumTempState();
+  seedOthers(state, 60);
+  const provider = okProvider();
+  let res: Response | undefined;
+  const logged = await captureErrors(async () => {
+    res = await handlerFor(state, provider, 10000, 60)(post(scanBody()));
+  });
+  assertEquals(res!.status, 503);
+  assertEquals((await res!.json()).error, 'temporarily_unavailable');
+  assertEquals(provider.calls, 0);
+  assert(
+    logged.some((l) => l.includes('[scan-receipt] ALERT global daily cap reached: 60/60')),
+    `logged: ${logged.join(' | ')}`,
+  );
+});
+
+Deno.test('daily cap: successes before 00:00 UTC+7 today do not count', async () => {
+  const state = premiumTempState();
+  seedOthers(state, 60, new Date('2026-12-14T16:59:00.000Z'));
+  const res = await handlerFor(state, okProvider(), 10000, 60)(post(scanBody()));
+  assertEquals(res.status, 200);
+});
+
+Deno.test('status at the daily cap reports temporarily_unavailable', async () => {
+  const state = premiumTempState();
+  seedOthers(state, 60);
+  let res: Response | undefined;
+  await captureErrors(async () => {
+    res = await handlerFor(state, okProvider(), 10000, 60)(
+      post({ action: 'status', temporary_user_id: TEMP_ID }),
+    );
+  });
+  assertEquals(res!.status, 200);
+  const body = await res!.json();
   assertEquals(body.available, false);
   assertEquals(body.reason, 'temporarily_unavailable');
 });

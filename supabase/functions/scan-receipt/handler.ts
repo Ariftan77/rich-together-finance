@@ -67,7 +67,8 @@ export interface Db {
 export interface Deps {
   db: Db;
   provider: AiProvider;
-  env: { providerLabel: string; globalCap: number };
+  /** dailyCap: optional global cap per UTC+7 day; null/absent = none. */
+  env: { providerLabel: string; globalCap: number; dailyCap?: number | null };
   now: () => Date;
 }
 
@@ -238,7 +239,7 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
       }
 
       // ---- Rate limit + caps --------------------------------------------
-      const limits = await checkLimits(db, ident, now, env.globalCap);
+      const limits = await checkLimits(db, ident, now, env.globalCap, env.dailyCap ?? null);
       if (!limits.ok && limits.reason === 'rate_limited') {
         return fail(429, 'rate_limited', limits.resetsAt);
       }
