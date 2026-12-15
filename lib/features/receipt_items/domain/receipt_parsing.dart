@@ -7,6 +7,10 @@ import '../../../core/models/receipt_draft.dart';
 double? parseAmount(Object? v) {
   if (v is num) return v.isFinite ? v.toDouble() : null;
   if (v is! String) return null;
+  // A trailing ",-" / ".-" is the Indonesian "no cents" idiom, but a minus
+  // straight after a digit ("5.000-") is how receipts print a negative line.
+  final trailingMinus = !RegExp(r'[.,]\s*-\s*$').hasMatch(v) &&
+      RegExp(r'\d\s*-\s*$').hasMatch(v);
   // Drop the currency prefix ("Rp.", "Rp "), the trailing ",-" / ".-" idiom
   // and dangling separators before interpreting the digits.
   final cleaned = v
@@ -14,7 +18,7 @@ double? parseAmount(Object? v) {
       .replaceAll(RegExp(r'[^\d.,\-]'), '')
       .replaceFirstMapped(RegExp(r'^(-?)[.,]+'), (m) => m.group(1)!)
       .replaceFirst(RegExp(r'[.,]+$'), '');
-  final negative = cleaned.startsWith('-');
+  final negative = cleaned.startsWith('-') || trailingMinus;
   final s = cleaned.replaceAll('-', '');
   if (!RegExp(r'\d').hasMatch(s)) return null;
 
@@ -48,7 +52,14 @@ double? parseQuantity(Object? v) {
   return d != null && d.isFinite ? d : null;
 }
 
-final RegExp _discountPrefix = RegExp(r'^\s*(disc(ount)?|diskon|potongan|pot)(?![a-z])', caseSensitive: false);
+/// A positive line is a discount only by an explicit prefix. The short "pot"
+/// counts only before an amount or harga/member/promo, so "POT PIE" stays an
+/// item.
+final RegExp _discountPrefix = RegExp(
+  r'^\s*(?:(?:disc(?:ount)?|diskon|potongan)(?![a-z])'
+  r'|pot\s+(?:\d|(?:harga|member|promo)(?![a-z])))',
+  caseSensitive: false,
+);
 
 bool _isDiscount(DraftItem i) => i.lineTotal < 0 || _discountPrefix.hasMatch(i.rawText);
 

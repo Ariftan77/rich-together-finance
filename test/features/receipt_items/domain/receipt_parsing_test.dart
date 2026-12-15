@@ -62,6 +62,12 @@ void main() {
       ('Rp.5.000', 5000),
       ('28.900,-', 28900),
       ('Rp 28.900,-', 28900),
+      ('5.000,-', 5000),
+      ('5.000.-', 5000),
+      ('5.000-', -5000),
+      ('Rp 5.000-', -5000),
+      ('5.000 -', -5000),
+      ('2.500,50-', -2500.5),
       ('abc', null),
       ('', null),
       (null, null),
@@ -124,6 +130,36 @@ void main() {
       ]);
       expect(out, hasLength(2));
     });
+
+    for (final raw in ['POT PIE 25.000', 'POT BUNGA', 'POTPOURRI 1', 'POT']) {
+      test('positive "$raw" stays an item', () {
+        final out = foldDiscounts([
+          _item('A', 1, 10000, 10000),
+          _item(raw, 1, 25000, 25000),
+        ]);
+        expect(out, hasLength(2));
+        expect(out.last.rawText, raw);
+      });
+    }
+
+    for (final raw in [
+      'POT 2.000',
+      'pot  2000',
+      'POT HARGA 2.000',
+      'Pot Member 2.000',
+      'POT PROMO',
+      'DISC 2.000',
+      'POTONGAN 2.000',
+    ]) {
+      test('positive "$raw" is a discount', () {
+        final out = foldDiscounts([
+          _item('A', 1, 10000, 10000),
+          _item(raw, 1, 2000, 2000),
+        ]);
+        expect(out, hasLength(1));
+        expect(out.first.lineTotal, 8000);
+      });
+    }
 
     test('leading discount is dropped', () {
       final out = foldDiscounts([
