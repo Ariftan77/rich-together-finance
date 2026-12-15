@@ -54,6 +54,7 @@ class RecentTransactionsWidget extends ConsumerWidget {
     final accountsAsync = ref.watch(accountsStreamProvider);
     final categoriesAsync = ref.watch(categoriesStreamProvider);
     final showDecimal = ref.watch(showDecimalProvider);
+    final hideCategoryIcon = ref.watch(hideCategoryIconProvider);
 
     return accountsAsync.when(
       data: (accounts) => categoriesAsync.when(
@@ -137,7 +138,7 @@ class RecentTransactionsWidget extends ConsumerWidget {
                         );
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: EdgeInsets.symmetric(vertical: hideCategoryIcon ? 8 : 12),
                         decoration: BoxDecoration(
                           border: Border(
                             bottom: BorderSide(
@@ -150,68 +151,71 @@ class RecentTransactionsWidget extends ConsumerWidget {
                         ),
                         child: Row(
                           children: [
-                            // Icon
-                            Builder(builder: (context) {
-                              final typeColor = isInvestment
-                                  ? investmentColor
-                                  : isIncome
-                                  ? AppColors.success
-                                  : isExpense
-                                      ? AppColors.error
-                                      : isAdjustment
-                                          ? Colors.amber
-                                          : isDebtIn
-                                              ? Colors.orange
-                                              : isDebtOut
-                                                  ? const Color(0xFF60A5FA)
-                                                  : isDebtPaymentOut
-                                                      ? AppColors.error
-                                                      : isDebtPaymentIn
-                                                          ? AppColors.success
-                                                          : AppColors.info;
-                              final useCategoryIcon = (isIncome || isExpense) &&
-                                  category != null &&
-                                  category.icon.isNotEmpty;
-                              Color bgColor;
-                              if (useCategoryIcon) {
-                                final hex = category.color;
-                                bgColor = parseHexColor(hex).withValues(alpha: 0.25);
-                              } else {
-                                bgColor = typeColor.withValues(alpha: 0.2);
-                              }
-                              return Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: bgColor,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: typeColor.withValues(alpha: 0.3),
-                                    width: 1,
+                            // Icon — dropped with its gap when the
+                            // "hide category icon" setting is on.
+                            if (!hideCategoryIcon) ...[
+                              Builder(builder: (context) {
+                                final typeColor = isInvestment
+                                    ? investmentColor
+                                    : isIncome
+                                    ? AppColors.success
+                                    : isExpense
+                                        ? AppColors.error
+                                        : isAdjustment
+                                            ? Colors.amber
+                                            : isDebtIn
+                                                ? Colors.orange
+                                                : isDebtOut
+                                                    ? const Color(0xFF60A5FA)
+                                                    : isDebtPaymentOut
+                                                        ? AppColors.error
+                                                        : isDebtPaymentIn
+                                                            ? AppColors.success
+                                                            : AppColors.info;
+                                final useCategoryIcon = (isIncome || isExpense) &&
+                                    category != null &&
+                                    category.icon.isNotEmpty;
+                                Color bgColor;
+                                if (useCategoryIcon) {
+                                  final hex = category.color;
+                                  bgColor = parseHexColor(hex).withValues(alpha: 0.25);
+                                } else {
+                                  bgColor = typeColor.withValues(alpha: 0.2);
+                                }
+                                return Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: bgColor,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: typeColor.withValues(alpha: 0.3),
+                                      width: 1,
+                                    ),
                                   ),
-                                ),
-                                child: useCategoryIcon
-                                    ? Center(child: CategoryIconWidget(iconString: category.icon, size: 18, color: typeColor))
-                                    : Icon(
-                                        isInvestment
-                                            ? Icons.show_chart
-                                            : isIncome
-                                            ? Icons.arrow_downward
-                                            : isExpense
-                                                ? Icons.arrow_upward
-                                                : isAdjustment
-                                                    ? Icons.tune
-                                                    : isDebt
-                                                        ? Icons.people_outline
-                                                        : isDebtPayment
-                                                            ? Icons.handshake_outlined
-                                                            : Icons.swap_horiz,
-                                        color: typeColor,
-                                        size: 20,
-                                      ),
-                              );
-                            }),
-                            const SizedBox(width: 12),
+                                  child: useCategoryIcon
+                                      ? Center(child: CategoryIconWidget(iconString: category.icon, size: 18, color: typeColor))
+                                      : Icon(
+                                          isInvestment
+                                              ? Icons.show_chart
+                                              : isIncome
+                                              ? Icons.arrow_downward
+                                              : isExpense
+                                                  ? Icons.arrow_upward
+                                                  : isAdjustment
+                                                      ? Icons.tune
+                                                      : isDebt
+                                                          ? Icons.people_outline
+                                                          : isDebtPayment
+                                                              ? Icons.handshake_outlined
+                                                              : Icons.swap_horiz,
+                                          color: typeColor,
+                                          size: 20,
+                                        ),
+                                );
+                              }),
+                              const SizedBox(width: 12),
+                            ],
                             // Details
                             Expanded(
                               child: Column(

@@ -93,7 +93,9 @@ class TransactionListItem extends ConsumerWidget {
     // Data is now passed in, no need for Futures
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
+      // Hiding the icon also tightens the row: without the 44px icon the
+      // text column sets the height, so the padding is what's left to trim.
+      padding: EdgeInsets.only(bottom: hideCategoryIcon ? 8.0 : 12.0),
       child: GestureDetector(
         onTap: () async {
           if (isInvestmentOut || isInvestmentIn) {
@@ -170,7 +172,9 @@ class TransactionListItem extends ConsumerWidget {
           }
         },
         child: GlassCard(
-          padding: const EdgeInsets.all(16),
+          padding: hideCategoryIcon
+              ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
+              : const EdgeInsets.all(16),
           child: Row(
           children: [
             // Icon with colored background — dropped entirely when the

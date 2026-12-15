@@ -989,7 +989,7 @@ class _SummaryItem extends StatelessWidget {
   }
 }
 
-class _CategoryList extends StatelessWidget {
+class _CategoryList extends ConsumerWidget {
   final List<ReportCategoryBreakdown> data;
   final DateTime month;
   final String currencySymbol;
@@ -1005,11 +1005,12 @@ class _CategoryList extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = AppThemeProvider.of(context);
     final isLight = themeMode == AppThemeMode.light ||
         (themeMode == AppThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.light);
+    final hideCategoryIcon = ref.watch(hideCategoryIconProvider);
 
     if (data.isEmpty) {
       return Center(
@@ -1058,7 +1059,8 @@ class _CategoryList extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      // Category icon
+                      // Category icon — hidden by the "hide category icon" setting.
+                      if (!hideCategoryIcon) ...[
                       Container(
                         width: 36,
                         height: 36,
@@ -1078,6 +1080,7 @@ class _CategoryList extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
+                      ],
                       // Name
                       Expanded(
                         child: Text(

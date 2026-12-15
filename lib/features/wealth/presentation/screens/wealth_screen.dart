@@ -737,6 +737,7 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
         (themeMode == AppThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.light);
     final isDefault = themeMode == AppThemeMode.defaultTheme;
+    final hideCategoryIcon = ref.read(hideCategoryIconProvider);
 
     showDialog(
       context: context,
@@ -847,6 +848,8 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Row(
                     children: [
+                      // Category icon — hidden by the "hide category icon" setting.
+                      if (!hideCategoryIcon) ...[
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
@@ -860,6 +863,7 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                         ),
                       ),
                       const SizedBox(width: 12),
+                      ],
                       Expanded(
                         child: Text(
                           cat.name,

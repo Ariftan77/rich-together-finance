@@ -230,6 +230,7 @@ class BudgetScreen extends ConsumerWidget {
     dynamic trans,
   ) {
     final isDefault = themeMode == AppThemeMode.defaultTheme;
+    final hideCategoryIcon = ref.read(hideCategoryIconProvider);
 
     showDialog(
       context: context,
@@ -309,7 +310,8 @@ class BudgetScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Row(
                     children: [
-                      // Category icon
+                      // Category icon — hidden by the "hide category icon" setting.
+                      if (!hideCategoryIcon) ...[
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
@@ -325,6 +327,7 @@ class BudgetScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
+                      ],
                       // Category name
                       Expanded(
                         child: Text(

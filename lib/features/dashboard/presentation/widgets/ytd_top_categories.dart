@@ -9,6 +9,7 @@ import '../../../../shared/widgets/glass_card.dart';
 import '../../../../shared/widgets/category_icon_widget.dart';
 import '../../../../core/localization/app_translations.dart';
 import '../../../../core/providers/locale_provider.dart';
+import '../../../../core/providers/profile_provider.dart';
 import '../providers/dashboard_providers.dart';
 
 // ---------------------------------------------------------------------------
@@ -334,7 +335,7 @@ class _YtdTopCategoriesContentState
 // Single category row
 // ---------------------------------------------------------------------------
 
-class _CategoryRow extends StatelessWidget {
+class _CategoryRow extends ConsumerWidget {
   final YtdCategoryItem item;
   final double maxAmount;
   final bool isSelected;
@@ -356,7 +357,8 @@ class _CategoryRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hideCategoryIcon = ref.watch(hideCategoryIconProvider);
     final categoryColor = _parseColor(item.categoryColor, accentColor);
     final barBg = isLight
         ? Colors.black.withValues(alpha: 0.06)
@@ -391,7 +393,8 @@ class _CategoryRow extends StatelessWidget {
             // ── Row: icon | name | amount | percentage ──────────────────
             Row(
               children: [
-                // Icon circle
+                // Icon circle — hidden by the "hide category icon" setting.
+                if (!hideCategoryIcon) ...[
                 Container(
                   width: 34,
                   height: 34,
@@ -408,6 +411,7 @@ class _CategoryRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
+                ],
 
                 // Name
                 Expanded(
