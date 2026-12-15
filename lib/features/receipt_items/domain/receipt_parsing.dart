@@ -7,7 +7,13 @@ import '../../../core/models/receipt_draft.dart';
 double? parseAmount(Object? v) {
   if (v is num) return v.isFinite ? v.toDouble() : null;
   if (v is! String) return null;
-  final cleaned = v.replaceAll(RegExp(r'[^\d.,\-]'), '');
+  // Drop the currency prefix ("Rp.", "Rp "), the trailing ",-" / ".-" idiom
+  // and dangling separators before interpreting the digits.
+  final cleaned = v
+      .replaceFirst(RegExp(r'[.,]?\s*-\s*$'), '')
+      .replaceAll(RegExp(r'[^\d.,\-]'), '')
+      .replaceFirstMapped(RegExp(r'^(-?)[.,]+'), (m) => m.group(1)!)
+      .replaceFirst(RegExp(r'[.,]+$'), '');
   final negative = cleaned.startsWith('-');
   final s = cleaned.replaceAll('-', '');
   if (!RegExp(r'\d').hasMatch(s)) return null;
@@ -33,7 +39,7 @@ double? parseAmount(Object? v) {
   return negative ? -result : result;
 }
 
-final RegExp _discountPrefix = RegExp(r'^\s*(disc|diskon|pot)(?![a-z])', caseSensitive: false);
+final RegExp _discountPrefix = RegExp(r'^\s*(disc(ount)?|diskon|potongan|pot)(?![a-z])', caseSensitive: false);
 
 bool _isDiscount(DraftItem i) => i.lineTotal < 0 || _discountPrefix.hasMatch(i.rawText);
 

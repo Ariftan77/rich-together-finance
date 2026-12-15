@@ -58,6 +58,10 @@ void main() {
       ('1.234.567', 1234567),
       ('12', 12),
       ('-5.000', -5000),
+      ('Rp. 28.900', 28900),
+      ('Rp.5.000', 5000),
+      ('28.900,-', 28900),
+      ('Rp 28.900,-', 28900),
       ('abc', null),
       ('', null),
       (null, null),
@@ -93,6 +97,32 @@ void main() {
       ]);
       expect(out, hasLength(1));
       expect(out.first.lineTotal, 8000);
+    });
+
+    test('positive POTONGAN HARGA line folds into the item above', () {
+      final out = foldDiscounts([
+        _item('A', 1, 10000, 10000),
+        _item('POTONGAN HARGA 2.000', 1, 2000, 2000),
+      ]);
+      expect(out, hasLength(1));
+      expect(out.first.lineTotal, 8000);
+    });
+
+    test('positive DISCOUNT line folds into the item above', () {
+      final out = foldDiscounts([
+        _item('A', 1, 10000, 10000),
+        _item('DISCOUNT 5000', 1, 5000, 5000),
+      ]);
+      expect(out, hasLength(1));
+      expect(out.first.lineTotal, 5000);
+    });
+
+    test('POTATO CHIPS is not a discount', () {
+      final out = foldDiscounts([
+        _item('A', 1, 10000, 10000),
+        _item('POTATO CHIPS', 1, 9000, 9000),
+      ]);
+      expect(out, hasLength(2));
     });
 
     test('leading discount is dropped', () {
