@@ -1003,7 +1003,11 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
             child: Text(
               ref.read(translationsProvider).itemsWalletCurrencyLocked(lockedCurrency.code),
               style: TextStyle(
-                color: isLight ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.6),
+                color: AppColors.adaptiveText(
+                  context,
+                  darkText: AppColors.textSecondary,
+                  lightText: AppColors.textSecondaryLight,
+                ),
                 fontSize: 12,
               ),
             ),
