@@ -1,6 +1,6 @@
 # Receipt Scan + Item Price History — Design
 
-Date: 2026-12-15 · Branch: `feat/receipt-scan-items` · Status: draft, awaiting approval
+Date: 2026-12-15 · Branch: `feat/receipt-scan-items` · Status: draft, builder-checked, awaiting approval
 
 ## 1. Intent
 
@@ -48,7 +48,9 @@ input method. Items only exist because a scan produced them.
 | Wallet | User picks on review screen. | User |
 | Photo | Toggle "Save receipt photo" on the scan screen. Default on, remembers last choice. | User (toggle); Claude (default) |
 | Limit | 60 scans/month, all premium types incl. lifetime. Failed scans don't count. | User (limit exists); Claude (60) |
-| Auth for scan | No forced sign-in. Server accepts signed-in `user_id` or `temporary_user_id` and checks for a valid purchase row. | User |
+| Auth for scan | No forced sign-in. Server accepts signed-in `user_id` or `temporary_user_id`. Premium is proven only by server-written records (purchase tables, voucher redemptions), never `users.premium_type`. | User (no sign-in, trust server records) |
+| Spend safety | Global monthly scan ceiling (secret `SCAN_GLOBAL_MONTHLY_CAP`, e.g. 3000) stops all scanning when reached. Failed provider calls don't use the 60 but have their own cap of 20/month per identity. | User accepted Claude's proposal |
+| Currency mismatch | Blocked. Wallet picker only lists wallets in the receipt's currency; the user can correct the detected currency. No conversion this release. | User |
 | AI host | Supabase Edge Function (purchase tables already there). | User chose Supabase/Cloudflare; Claude picked Supabase |
 | Provider | Gemini Flash-Lite, paid tier, primary. DeepSeek as alternative via config. Owner will test on real receipts after release. | User |
 | Chart | X = date, Y = price (Rp). Up to 5 items, one line each, points only on purchase dates. Change summary under the chart (first → latest, %). Comparisons remembered per item. | User (chart, 5 max); Claude (summary, remembered) |
@@ -80,7 +82,8 @@ input method. Items only exist because a scan produced them.
    - Free user → `showPremiumGateModal`.
    - Premium, first time → **AI consent sheet** (§9). Must accept to continue; stored locally.
 2. **Scan screen:** camera or gallery, plus the **Save receipt photo** toggle. Shows "N of 60 scans
-   left this month" (from the last server response; hidden until known).
+   left this month". Before the consent sheet and the scan screen, the app calls the status
+   endpoint (§8) for `provider_label`, `scans_left`, and whether scanning is available.
 3. Image is compressed on-device (long side ≤1600px, JPEG ~80%) and sent with context to
    `scan-receipt`. Loading state with cancel.
 4. **Review screen** (sketch):
@@ -107,7 +110,9 @@ input method. Items only exist because a scan produced them.
    - Save is disabled until a wallet is chosen.
    - Transaction amount = receipt grand total (after discounts/tax), editable.
    - Mismatch between line sum and total shows a warning, never blocks.
-   - Currency on receipt ≠ wallet currency → warning before save.
+   - Wallet picker lists only wallets whose currency equals the receipt currency. Currency is an
+     editable field (AI-detected, defaults to the default wallet's currency if not detected). No
+     matching wallet → message suggesting to create one; save stays disabled.
    - Lines can be edited (name, qty, unit, unit price) or removed before save.
 5. **Save** (one DB transaction): create missing category/title → insert expense transaction →
    insert items → upsert item names → upsert aliases (store + raw line → approved name) → save
@@ -170,7 +175,12 @@ without photos; the transaction detail shows "Photo not on this device".
 
 ## 8. Server: `supabase/functions/scan-receipt`
 
-**Request** (JSON): `user_id` | `temporary_user_id`, `image` (base64 JPEG, ≤1.5 MB),
+**Status request** (`action: "status"`, no image, no AI call): returns `provider_label`,
+`scans_left`, `failed_left`, `available` (false if premium unverified, limit hit, or global cap
+hit) and `resets_at`. Used for the consent sheet and the scan screen counter. Counts toward the
+per-minute rate limit only.
+
+**Scan request** (`action: "scan"`, JSON): `user_id` | `temporary_user_id`, `image` (base64 JPEG, ≤1.5 MB),
 `locale` (`id`/`en`), `categories` (expense categories: id, name, parent name), `recent_titles`
 (≤50 most used), `candidate_items` (≤200 item names, see below), `currency_hint` (default wallet
 currency).
@@ -181,20 +191,24 @@ response (the alias wins over the AI's name).
 
 **Steps**
 1. Validate body size and shape. Reject >1.5 MB image.
-2. Premium check: valid row in `app_store_receipts` / `google_play_purchases` for the id
-   (status valid/purchased, `expires_at` null or future), or `users.premium_type` for signed-in.
-   Same trust model as `validate-purchase`: the id in the body is not cryptographically verified;
-   the monthly limit bounds the exposure.
-3. Limit check: count rows in `scan_usage` for this identity in the current month (UTC+7) ≥ 60 →
-   `429 limit_reached` with `resets_at`.
+2. Premium check, **server-written records only**: a valid row in `app_store_receipts` /
+   `google_play_purchases` for the id (status valid/purchased, `expires_at` null or future;
+   signed-in ids matched via `user_id`), or a `voucher_redemptions` row for the signed-in id
+   joined to an existing, active voucher. `users.premium_type` is **not** trusted (anon role can
+   write it; see §14). The id itself is still unverified; the global ceiling bounds total spend.
+3. Limits, from `scan_usage` for this identity this calendar month (UTC+7): successful ≥ 60 →
+   `limit_reached`; failed provider calls ≥ 20 → `limit_reached`. All identities this month ≥
+   `SCAN_GLOBAL_MONTHLY_CAP` → `temporarily_unavailable` (and log an error for alerting).
 4. Rate limit: ≤5 requests per identity per minute.
 5. Call provider (`AI_PROVIDER` = `gemini` | `deepseek`, `AI_MODEL`, matching API key secret) with
    a JSON-schema-constrained response. Timeout 30 s.
 6. Validate the AI JSON against the schema; drop malformed lines; reject if no total and no lines
    → `unreadable`.
-7. On success only, insert a `scan_usage` row (identity, timestamp, provider, model, token counts).
-   The image and receipt contents are never stored or logged.
-8. Return `{ success, data, scans_left }`.
+7. Every provider call inserts a `scan_usage` row with `outcome` = `success` | `failed`
+   (identity, timestamp, provider, model, token counts). Requests rejected before the provider
+   call (validation, premium, limits) are not recorded. The image and receipt contents are never
+   stored or logged.
+8. Return `{ success, data, scans_left, failed_left }`.
 
 **AI output schema**
 ```
@@ -208,7 +222,7 @@ verbatim only when clearly the same product; fold discount lines into the item a
 existing category; Indonesian number formats (`28.900` = 28900).
 
 **New Supabase migration:** `scan_usage` (id, user_id null, temporary_user_id null, created_at,
-provider, model, input_tokens, output_tokens), index on (identity, created_at). RLS on, no public
+outcome, provider, model, input_tokens, output_tokens), index on (identity, created_at). RLS on, no public
 policies (service role only).
 
 ## 9. Consent and disclosure
@@ -281,8 +295,9 @@ not change the transaction amount.
   of 5, soft delete cascade, history query ordering, migration 26→27 on a v26 DB copy.
 - Pure logic tests: alias key normalization, Indonesian number parsing, discount folding,
   total-mismatch detection, AI response → review model mapping (incl. malformed JSON).
-- Edge function tests (Deno): premium check paths, limit 59/60/61, failure not counted, schema
-  rejection, oversize image.
+- Edge function tests (Deno): premium paths (purchase row, voucher, expired, `users`-only row
+  rejected), limit 59/60/61, failed cap 19/20/21, global cap, status action makes no AI call,
+  schema rejection, oversize image.
 - Widget tests: consent gate, review screen (save disabled without wallet, mismatch warning,
   new-name marker, currency warning), item detail with 1 and 5 lines.
 - Integration test on simulator: scan with a stubbed service → review → save → item appears in
@@ -305,6 +320,7 @@ not change the transaction amount.
    supabase secrets set AI_PROVIDER=gemini
    supabase secrets set AI_MODEL=<model id from step 4>
    supabase secrets set AI_PROVIDER_LABEL="Google Gemini"
+   supabase secrets set SCAN_GLOBAL_MONTHLY_CAP=3000
    ```
    (Or Supabase Dashboard → Edge Functions → Secrets.)
 6. Apply the migration: `supabase db push` (or run the SQL in the dashboard SQL editor).
@@ -315,8 +331,12 @@ not change the transaction amount.
 
 ## 14. Risks and open items for the builder
 
-- Trust model: ids in the request body aren't verified (same as existing functions). Exposure
-  bounded by 60 scans ≈ $0.40/month per leaked id.
+- Trust model: ids in the request body aren't verified (same as existing functions). Premium is
+  checked only against server-written rows; total spend is bounded by the global monthly cap.
+- **Pre-existing, out of scope:** `users` table RLS allows the anon role to insert/update any row
+  (`schema.sql` policies `users_upsert_own` / `users_update_own`, `WITH CHECK (true)`), so anyone
+  holding the shipped anon key can grant themselves premium for other premium features. Needs its
+  own fix (Supabase Auth or service-role-only writes) without breaking installed builds.
 - Name drift despite aliases (new receipts, new stores) → near-duplicate items. Mitigated by the
   (new) marker and post-save rename; a merge tool is a possible follow-up.
 - Gemini/DeepSeek image accuracy on Indonesian thermal receipts is untested.
