@@ -158,6 +158,62 @@ class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDao
     );
   }
 
+  /// The optional "what did you buy?" expense recorded alongside an
+  /// "I owe" debt. It shares the debt's `debtId` but is typed `expense`, so
+  /// creation/payment lookups (which filter by debt types) never match it.
+  Future<Transaction?> getDebtPurchaseExpense(int debtId) =>
+      (select(transactions)
+            ..where(
+              (t) =>
+                  t.debtId.equals(debtId) &
+                  t.type.equalsValue(TransactionType.expense),
+            )
+            ..limit(1))
+          .getSingleOrNull();
+
+  /// Keeps the debt's purchase expense in step with the debt: a blank or
+  /// null [title] removes it, otherwise it is updated or created. The amount
+  /// always mirrors the debt so the account balance nets to zero.
+  Future<void> saveDebtPurchaseExpense({
+    required int debtId,
+    required int profileId,
+    required int accountId,
+    required double amount,
+    required DateTime date,
+    required String? title,
+    required int? categoryId,
+    String? note,
+  }) async {
+    final existing = await getDebtPurchaseExpense(debtId);
+    final trimmed = title?.trim() ?? '';
+
+    if (trimmed.isEmpty) {
+      if (existing != null) await deleteTransaction(existing.id);
+      return;
+    }
+
+    final companion = TransactionsCompanion(
+      profileId: Value(profileId),
+      accountId: Value(accountId),
+      type: const Value(TransactionType.expense),
+      amount: Value(amount),
+      date: Value(date),
+      title: Value(trimmed),
+      categoryId: Value(categoryId),
+      note: Value(note),
+      debtId: Value(debtId),
+    );
+
+    if (existing != null) {
+      await updateTransaction(
+        existing.id,
+        companion.copyWith(updatedAt: Value(DateTime.now())),
+      );
+    } else {
+      await insertTransaction(companion.copyWith(createdAt: Value(date)));
+    }
+  }
+
   /// Delete every transaction linked to a debt (creation + payments).
   /// Used when the debt record itself is removed, so no orphan rows keep
   /// affecting account balances.
