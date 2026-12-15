@@ -10,4 +10,7 @@ mixin _$TransactionDaoMixin on DatabaseAccessor<AppDatabase> {
   $RecurringTable get recurring => attachedDatabase.recurring;
   $DebtsTable get debts => attachedDatabase.debts;
   $TransactionsTable get transactions => attachedDatabase.transactions;
+  $ItemNamesTable get itemNames => attachedDatabase.itemNames;
+  $TransactionItemsTable get transactionItems =>
+      attachedDatabase.transactionItems;
 }

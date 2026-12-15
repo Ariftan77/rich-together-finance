@@ -3,12 +3,13 @@ import '../database.dart';
 import '../tables/transactions.dart';
 import '../tables/accounts.dart';
 import '../tables/categories.dart';
+import '../tables/transaction_items.dart';
 import '../../models/enums.dart';
 
 part 'transaction_dao.g.dart';
 
 /// Data Access Object for Transaction operations
-@DriftAccessor(tables: [Transactions, Accounts, Categories])
+@DriftAccessor(tables: [Transactions, Accounts, Categories, TransactionItems])
 class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDaoMixin {
   TransactionDao(super.db);
 
@@ -103,8 +104,10 @@ class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDao
   }
 
   /// Delete a transaction
-  Future<int> deleteTransaction(int id) =>
-      (delete(transactions)..where((t) => t.id.equals(id))).go();
+  Future<int> deleteTransaction(int id) => transaction(() async {
+        await (delete(transactionItems)..where((i) => i.transactionId.equals(id))).go();
+        return (delete(transactions)..where((t) => t.id.equals(id))).go();
+      });
 
   Future<void> _updateAccountActivity(int accountId) async {
     await (update(accounts)..where((a) => a.id.equals(accountId)))
