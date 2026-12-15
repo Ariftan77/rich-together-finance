@@ -107,6 +107,22 @@ void main() {
     return dir.list().toList();
   }
 
+  group('length limits', () {
+    test('Given overlong typed text When set Then title, category and item name are clamped', () {
+      final c = container(ReceiptReviewState(draft: _draft()));
+      final ctrl = c.read(receiptReviewControllerProvider.notifier);
+
+      ctrl.setTitle('T' * 300);
+      ctrl.setNewCategory('C' * 300);
+      ctrl.updateItem(0, _draft().items.single.copyWith(name: 'N' * 300));
+
+      final d = c.read(receiptReviewControllerProvider).draft;
+      expect(d.title.length, kReceiptTitleMaxLength);
+      expect(d.newCategoryName!.length, kCategoryNameMaxLength);
+      expect(d.items.single.name.length, kItemNameMaxLength);
+    });
+  });
+
   group('canSave', () {
     final accounts = [_account(1, Currency.idr), _account(2, Currency.sgd)];
 

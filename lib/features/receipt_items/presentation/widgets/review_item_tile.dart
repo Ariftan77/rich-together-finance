@@ -295,6 +295,7 @@ class _EditItemDialogState extends ConsumerState<_EditItemDialog> {
               key: const Key('item-edit-name'),
               controller: _name,
               hintText: trans.reviewItemName,
+              maxLength: kItemNameMaxLength,
             ),
             const SizedBox(height: 8),
             GlassInput(

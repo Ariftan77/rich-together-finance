@@ -1,5 +1,24 @@
 import 'enums.dart';
 
+/// `item_names.name` column limit.
+const kItemNameMaxLength = 150;
+
+/// `categories.name` column limit.
+const kCategoryNameMaxLength = 100;
+
+/// `transactions.title` has no column limit; this keeps receipt titles sane.
+const kReceiptTitleMaxLength = 100;
+
+/// Cuts [text] to at most [max] UTF-16 units (what Drift's length check
+/// counts) without splitting a surrogate pair, then trims trailing spaces.
+String clampText(String text, int max) {
+  if (text.length <= max) return text;
+  var end = max;
+  final last = text.codeUnitAt(end - 1);
+  if (last >= 0xD800 && last <= 0xDBFF) end--; // high surrogate left alone
+  return text.substring(0, end).trimRight();
+}
+
 /// One editable receipt line before it is saved.
 class DraftItem {
   final String rawText;

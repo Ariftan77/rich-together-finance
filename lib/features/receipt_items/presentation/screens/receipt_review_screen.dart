@@ -24,6 +24,7 @@ import '../../../transactions/presentation/widgets/category_selector.dart';
 import '../../domain/receipt_parsing.dart';
 import '../providers/receipt_review_controller.dart';
 import '../widgets/review_item_tile.dart';
+import '../../../../core/models/receipt_draft.dart';
 
 /// Lets the user correct an AI-filled receipt, pick a wallet and save it.
 /// Pops with the new transaction id after a successful save.
@@ -140,6 +141,7 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
           controller: controller,
           hintText: trans.reviewTitleField,
           autofocus: true,
+          maxLength: kReceiptTitleMaxLength,
         ),
         actions: [
           TextButton(

@@ -276,4 +276,38 @@ void main() {
     expect(d.items.single.quantity, 0.535);
     expect(d.items.single.lineTotal, 10165);
   });
+  group('length limits', () {
+    test('Given a 400-char AI item name Then it is clamped to the item-name limit', () {
+      final d = _parse(_json(items: [
+        {
+          'raw_text': 'X',
+          'name': 'A' * 400,
+          'quantity': 1,
+          'unit_price': 1000,
+          'line_total': 1000,
+        },
+      ]))!;
+      expect(d.items.single.name.length, kItemNameMaxLength);
+      expect(kItemNameMaxLength, 150);
+    });
+
+    test('Given an overlong new category and title Then both are clamped', () {
+      final j = _json()
+        ..['category'] = {'new_name': 'C' * 300}
+        ..['title_suggestion'] = 'T' * 500;
+      final d = _parse(j)!;
+      expect(d.newCategoryName!.length, kCategoryNameMaxLength);
+      expect(kCategoryNameMaxLength, 100);
+      expect(d.title.length, kReceiptTitleMaxLength);
+    });
+
+    test('Given an emoji on the cut Then the surrogate pair is not split', () {
+      final clamped = clampText('${'A' * 149}\u{1F600}', 150);
+      expect(clamped, 'A' * 149);
+    });
+
+    test('Given text within the limit Then it is unchanged', () {
+      expect(clampText('Telur', 150), 'Telur');
+    });
+  });
 }

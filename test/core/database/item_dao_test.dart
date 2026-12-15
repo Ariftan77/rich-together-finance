@@ -6,6 +6,7 @@ import 'package:rich_together/core/database/daos/transaction_dao.dart';
 import 'package:rich_together/core/database/database.dart';
 import 'package:rich_together/core/models/enums.dart';
 import 'package:rich_together/core/models/receipt_draft.dart';
+import 'package:rich_together/features/receipt_items/domain/receipt_parsing.dart';
 
 void main() {
   late AppDatabase db;
@@ -316,6 +317,30 @@ void main() {
     await db.clearAllData();
 
     await expectItemTablesEmpty();
+  });
+
+  test('a 400-char AI item name is saved, clamped to 150', () async {
+    final parsed = draftFromAiJson(
+      {
+        'total': 1000,
+        'title_suggestion': 'T' * 500,
+        'category': {'new_name': 'C' * 300},
+        'items': [
+          {'raw_text': 'X', 'name': 'A' * 400, 'quantity': 1, 'unit_price': 1000},
+        ],
+      },
+      fallbackCurrency: Currency.idr,
+      today: DateTime(2026, 12, 15),
+    )!;
+
+    final txId = await save(parsed);
+
+    final names = await db.select(db.itemNames).get();
+    expect(names.single.name, 'A' * 150);
+    final tx = await db.select(db.transactions).getSingle();
+    expect(tx.id, txId);
+    final cat = await (db.select(db.categories)..where((c) => c.id.equals(tx.categoryId!))).getSingle();
+    expect(cat.name.length, 100);
   });
 
   test('recentItemNames orders by latest purchase', () async {

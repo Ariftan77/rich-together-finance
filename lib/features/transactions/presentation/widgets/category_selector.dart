@@ -6,6 +6,7 @@ import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/utils/color_utils.dart';
 import '../../../../shared/widgets/category_icon_widget.dart';
+import '../../../../core/models/receipt_draft.dart';
 
 /// A searchable category selector with "Add New" option
 class CategorySelector extends StatefulWidget {
@@ -185,6 +186,9 @@ class _CategorySelectorState extends State<CategorySelector> {
               child: TextField(
                 controller: _searchController,
                 onChanged: _filterCategories,
+                // The text doubles as a new category's name.
+                maxLength: kCategoryNameMaxLength,
+                buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
                 style: TextStyle(
                   color: isLight ? AppColors.textPrimaryLight : Colors.white,
                   fontSize: 15,

@@ -13,6 +13,7 @@ import '../../../../shared/widgets/glass_input.dart';
 import '../../domain/receipt_parsing.dart';
 import '../providers/item_providers.dart';
 import 'review_item_tile.dart';
+import '../../../../core/models/receipt_draft.dart';
 
 /// What the user chose in [showEditItemLineSheet].
 sealed class ItemLineEdit {
@@ -230,6 +231,7 @@ class _EditItemLineSheetState extends ConsumerState<_EditItemLineSheet> {
                 key: const Key('item-edit-name'),
                 controller: _name,
                 hintText: trans.reviewItemName,
+                maxLength: kItemNameMaxLength,
                 onChanged: (_) => setState(() {}),
               ),
               if (suggestions.isNotEmpty) ...[

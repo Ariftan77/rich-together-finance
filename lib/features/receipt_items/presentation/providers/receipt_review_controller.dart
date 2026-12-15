@@ -80,7 +80,10 @@ class ReceiptReviewController extends AutoDisposeNotifier<ReceiptReviewState> {
   }
 
   void setTitle(String title) => state = state.copyWith(
-    draft: state.draft.copyWith(title: title.trim(), titleIsExisting: false),
+    draft: state.draft.copyWith(
+      title: clampText(title.trim(), kReceiptTitleMaxLength),
+      titleIsExisting: false,
+    ),
   );
 
   /// Picks an existing category; drops any AI-suggested new one.
@@ -94,7 +97,7 @@ class ReceiptReviewController extends AutoDisposeNotifier<ReceiptReviewState> {
 
   /// Category created on save, not before.
   void setNewCategory(String name) {
-    final trimmed = name.trim();
+    final trimmed = clampText(name.trim(), kCategoryNameMaxLength);
     if (trimmed.isEmpty) return;
     state = state.copyWith(
       draft: state.draft.copyWith(
@@ -114,7 +117,7 @@ class ReceiptReviewController extends AutoDisposeNotifier<ReceiptReviewState> {
   void updateItem(int index, DraftItem item) {
     final items = [...state.draft.items];
     if (index < 0 || index >= items.length) return;
-    items[index] = item;
+    items[index] = item.copyWith(name: clampText(item.name, kItemNameMaxLength));
     state = state.copyWith(draft: state.draft.copyWith(items: items));
   }
 

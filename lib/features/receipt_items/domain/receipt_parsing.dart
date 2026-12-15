@@ -117,7 +117,7 @@ DraftItem? _parseItem(Object? raw) {
   if (rawText == null || name == null) return null;
   return DraftItem(
     rawText: rawText,
-    name: name,
+    name: clampText(name, kItemNameMaxLength),
     nameIsExisting: _bool(raw['name_is_existing']),
     quantity: quantity,
     unit: _str(raw['unit']),
@@ -151,10 +151,13 @@ ReceiptDraft? draftFromAiJson(
     date: _parseDate(json['date'], today),
     currency: _parseCurrency(json['currency'], fallbackCurrency),
     total: parsedTotal ?? items.fold<double>(0, (s, i) => s + i.lineTotal),
-    title: _str(json['title_suggestion']) ?? store ?? '',
+    title: clampText(_str(json['title_suggestion']) ?? store ?? '', kReceiptTitleMaxLength),
     titleIsExisting: _bool(json['title_is_existing']),
     categoryId: _int(cat['existing_id']),
-    newCategoryName: _str(cat['new_name']),
+    newCategoryName: switch (_str(cat['new_name'])) {
+      final n? => clampText(n, kCategoryNameMaxLength),
+      null => null,
+    },
     newCategoryParentId: _int(cat['new_parent_id']),
     items: items,
   );
