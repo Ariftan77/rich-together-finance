@@ -39,6 +39,17 @@ class ReceiptPhotoStore {
     }
   }
 
+  /// Removes the whole receipts directory (used by "Clear all data").
+  Future<void> deleteAll() async {
+    final root = await docsDir();
+    final dir = Directory(p.join(root.path, _dir));
+    try {
+      await dir.delete(recursive: true);
+    } on PathNotFoundException {
+      // nothing saved yet
+    }
+  }
+
   /// Null unless [relPath] stays inside the receipts directory.
   Future<File?> _fileFor(String relPath) async {
     final root = await docsDir();

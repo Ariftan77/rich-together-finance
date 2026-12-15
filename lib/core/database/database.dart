@@ -590,7 +590,9 @@ class AppDatabase extends _$AppDatabase {
 
   /// Deletes all data for a specific profile, then deletes the profile itself.
   /// Throws if trying to delete the last remaining profile.
-  Future<void> clearAndDeleteProfile(int profileId) async {
+  /// Returns the profile's receipt photo paths, collected inside the same DB
+  /// transaction, so the caller can delete those files after the commit.
+  Future<List<String>> clearAndDeleteProfile(int profileId) async {
     final profileCount = await profiles.count().getSingle();
     if (profileCount <= 1) {
       throw Exception('Cannot delete the last profile');
@@ -606,7 +608,16 @@ class AppDatabase extends _$AppDatabase {
           .write(const ProfilesCompanion(isActive: Value(true)));
     }
 
-    await transaction(() async {
+    return transaction(() async {
+      final photoRows = await (selectOnly(transactions)
+            ..addColumns([transactions.receiptPhotoPath])
+            ..where(transactions.profileId.equals(profileId) &
+                transactions.receiptPhotoPath.isNotNull()))
+          .get();
+      final photoPaths = [
+        for (final r in photoRows) r.read(transactions.receiptPhotoPath)!,
+      ];
+
       // Delete children of holdings before holdings itself
       final profileHoldings = await (select(holdings)..where((h) => h.profileId.equals(profileId))).get();
       for (final h in profileHoldings) {
@@ -641,6 +652,7 @@ class AppDatabase extends _$AppDatabase {
       await (delete(accounts)..where((a) => a.profileId.equals(profileId))).go();
       await (delete(userSettings)..where((s) => s.profileId.equals(profileId))).go();
       await (delete(profiles)..where((p) => p.id.equals(profileId))).go();
+      return photoPaths;
     });
   }
 

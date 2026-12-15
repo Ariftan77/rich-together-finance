@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/service_providers.dart';
 import '../../../../core/services/iap_service.dart';
 import '../../../../core/services/premium_auth_service.dart';
 import '../../../../core/services/remote_config_service.dart';
 import '../../../../shared/widgets/premium_gate_modal.dart';
+import '../../data/receipt_data_wipe.dart';
 import '../../data/receipt_photo_store.dart';
 import '../../data/receipt_scan_service.dart';
 import '../../data/scan_consent_store.dart';
@@ -21,6 +23,14 @@ final receiptScanServiceProvider = Provider<ReceiptScanService>(
 
 final receiptPhotoStoreProvider = Provider<ReceiptPhotoStore>(
   (ref) => ReceiptPhotoStore(docsDir: getApplicationDocumentsDirectory),
+);
+
+/// DB wipes that also remove the receipt photos they orphan.
+final receiptDataWipeProvider = Provider<ReceiptDataWipe>(
+  (ref) => ReceiptDataWipe(
+    db: ref.watch(databaseProvider),
+    photos: ref.watch(receiptPhotoStoreProvider),
+  ),
 );
 
 final scanConsentStoreProvider = Provider<ScanConsentStore>(

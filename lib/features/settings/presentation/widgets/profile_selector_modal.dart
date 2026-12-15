@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/database/database.dart';
-import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../core/providers/service_providers.dart';
@@ -12,6 +11,7 @@ import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../shared/widgets/glass_input.dart';
 import '../../../../shared/widgets/premium_gate_modal.dart';
+import '../../../receipt_items/presentation/providers/receipt_providers.dart';
 import 'add_profile_dialog.dart';
 import 'edit_profile_dialog.dart';
 
@@ -364,7 +364,7 @@ class ProfileSelectorModal extends ConsumerWidget {
     );
 
     try {
-      await ref.read(databaseProvider).clearAndDeleteProfile(profile.id);
+      await ref.read(receiptDataWipeProvider).deleteProfile(profile.id);
 
       if (!context.mounted) return;
       Navigator.pop(context); // Close loading
