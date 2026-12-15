@@ -394,17 +394,13 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
                              onPressed: () => Navigator.pop(context),
                            ),
                          ),
-                      Expanded(
-                        child: Text(
-                          trans.navTransactions,
-                          style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                            color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimary,
-                          ),
-                          overflow: TextOverflow.ellipsis,
+                      Text(
+                        trans.navTransactions,
+                        style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                          color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimary,
                         ),
                       ),
-                      // Item price history (premium gate on first entry).
-                      const ItemsEntryButton(),
+                      const Spacer(),
                       // Full-history search — opens a blank screen that can
                       // reach every transaction ever recorded, not just the
                       // month this tab is showing.
@@ -623,6 +619,9 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
                               shape: BoxShape.circle,
                             ),
                           ),
+                        const Spacer(),
+                        // Item price history (premium gate on first entry).
+                        const ItemsEntryButton(),
                       ],
                     ),
                   ),

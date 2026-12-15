@@ -51,6 +51,9 @@ final comparisonSeriesProvider = FutureProvider.autoDispose
         anchorId,
         ...compared,
       ]);
+      // Unknown anchor (deleted or another profile's): never promote a
+      // compared item into the anchor slot.
+      if (names.isEmpty || names.first.id != anchorId) return const [];
       return [
         for (final name in names)
           ItemSeries(

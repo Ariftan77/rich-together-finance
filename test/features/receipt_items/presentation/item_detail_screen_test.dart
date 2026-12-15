@@ -84,6 +84,23 @@ void main() {
     expect(find.text('Rp 75.000 → Rp 41.000'), findsOneWidget);
   });
 
+  testWidgets('unknown anchor never shows a compared item as the anchor', (
+    tester,
+  ) async {
+    // 99 was deleted (or belongs to another profile) but its saved set
+    // still points at item 2.
+    dao.comparisons[99] = [2];
+    await pumpItemApp(
+      tester,
+      dao: dao,
+      child: const ItemDetailScreen(itemId: 99),
+    );
+
+    expect(find.byType(LineChart), findsNothing);
+    expect(find.text('Barang 2'), findsNothing);
+    expect(find.text(AppTranslationsEn().itemsEmpty), findsOneWidget);
+  });
+
   testWidgets('picker disables after 4 selections', (tester) async {
     await pumpItemApp(
       tester,

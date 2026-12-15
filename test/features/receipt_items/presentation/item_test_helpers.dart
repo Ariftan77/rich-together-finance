@@ -106,6 +106,7 @@ Future<void> pumpItemApp(
   List<Override> overrides = const [],
   bool settle = true,
   int profileId = 1,
+  ThemeData? themeData,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -120,6 +121,7 @@ Future<void> pumpItemApp(
         ...overrides,
       ],
       child: MaterialApp(
+        theme: themeData,
         builder: (context, nav) =>
             AppThemeProvider(themeMode: theme, child: nav!),
         home: child,

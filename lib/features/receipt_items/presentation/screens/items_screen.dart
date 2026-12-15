@@ -14,7 +14,7 @@ import '../providers/item_providers.dart';
 import '../widgets/item_price_chart.dart';
 import 'item_detail_screen.dart';
 
-/// Opens [ItemsScreen]. Premium users and anyone who already has items get
+/// Compact "Items" link that opens [ItemsScreen]. Premium users and anyone who already has items get
 /// straight in (expired premium keeps viewing); others see the premium gate.
 class ItemsEntryButton extends ConsumerWidget {
   const ItemsEntryButton({super.key});
@@ -46,13 +46,24 @@ class ItemsEntryButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final trans = ref.watch(translationsProvider);
-    return IconButton(
+    final color = AppColors.themed3(
+      context,
+      defaultTheme: AppColors.primaryGold,
+      dark: AppColors.primaryGold,
+      light: AppColors.primaryGoldTextLight,
+    );
+    return TextButton.icon(
       key: const Key('items-entry'),
-      icon: Icon(
-        Icons.shopping_basket_outlined,
-        color: AppColors.adaptiveText(context),
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
       ),
-      tooltip: trans.itemsTitle,
+      icon: const Icon(Icons.shopping_basket_outlined, size: 18),
+      label: Text(
+        trans.itemsTitle,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
       onPressed: () => _open(context, ref),
     );
   }
