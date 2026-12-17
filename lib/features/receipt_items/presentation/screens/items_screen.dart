@@ -45,6 +45,7 @@ class ItemsEntryButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(itemsFeatureVisibleProvider)) return const SizedBox.shrink();
     final trans = ref.watch(translationsProvider);
     final color = AppColors.themed3(
       context,

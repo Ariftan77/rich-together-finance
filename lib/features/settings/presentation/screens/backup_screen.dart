@@ -12,6 +12,7 @@ import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/widgets/glass_card.dart';
 import '../../../../shared/widgets/premium_gate_modal.dart';
+import '../../../receipt_items/presentation/providers/item_providers.dart';
 
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
@@ -565,6 +566,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ],
                       ),
                     ),
+                    if (ref.watch(itemsFeatureVisibleProvider)) ...[
                     const SizedBox(height: 16),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -588,6 +590,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ),
                       ],
                     ),
+                    ],
                   ],
                 );
                   },

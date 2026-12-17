@@ -8,6 +8,7 @@ import 'package:rich_together/core/localization/translations_id.dart';
 import 'package:rich_together/core/models/enums.dart';
 import 'package:rich_together/core/providers/service_providers.dart';
 import 'package:rich_together/features/receipt_items/presentation/providers/item_providers.dart';
+import 'package:rich_together/features/receipt_items/presentation/providers/receipt_providers.dart';
 import 'package:rich_together/features/receipt_items/presentation/screens/item_detail_screen.dart';
 import 'package:rich_together/features/receipt_items/presentation/screens/items_screen.dart';
 
@@ -117,6 +118,7 @@ void main() {
         dao: itemDao,
         child: const Scaffold(body: Center(child: ItemsEntryButton())),
         overrides: [
+          receiptScanFlagProvider.overrideWith((ref) => true),
           premiumStatusProvider.overrideWithValue(premium),
           itemsPremiumGateProvider.overrideWithValue((context, ref) async {
             gateCalls++;
@@ -159,6 +161,44 @@ void main() {
       await pumpButton(tester, premium: false, itemDao: empty);
       expect(gateCalls, 1);
       expect(find.byType(ItemsScreen), findsOneWidget);
+    });
+  });
+  group('ItemsEntryButton visibility', () {
+    Future<void> pumpVisibility(
+      WidgetTester tester, {
+      required bool flagOn,
+      required bool hasItems,
+    }) async {
+      await pumpItemApp(
+        tester,
+        dao: FakeItemDao(db, names: const [], history: const {}),
+        child: const Scaffold(body: Center(child: ItemsEntryButton())),
+        overrides: [
+          receiptScanFlagProvider.overrideWith((ref) => flagOn),
+          hasAnyItemsProvider.overrideWith((ref) => Stream.value(hasItems)),
+          premiumStatusProvider.overrideWithValue(true),
+        ],
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hidden while the switch is off and there are no items', (
+      tester,
+    ) async {
+      await pumpVisibility(tester, flagOn: false, hasItems: false);
+      expect(find.byKey(const Key('items-entry')), findsNothing);
+    });
+
+    testWidgets('shown when the switch is on', (tester) async {
+      await pumpVisibility(tester, flagOn: true, hasItems: false);
+      expect(find.byKey(const Key('items-entry')), findsOneWidget);
+    });
+
+    testWidgets('still shown after the switch is turned off if items exist', (
+      tester,
+    ) async {
+      await pumpVisibility(tester, flagOn: false, hasItems: true);
+      expect(find.byKey(const Key('items-entry')), findsOneWidget);
     });
   });
 }

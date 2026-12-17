@@ -234,6 +234,15 @@ class ItemDao extends DatabaseAccessor<AppDatabase> with _$ItemDaoMixin {
     return rows.map((r) => r.readTable(itemNames)).toList();
   }
 
+  /// Whether [profileId] has any saved receipt line. Reads at most one row.
+  Stream<bool> watchHasItems(int profileId) {
+    final q = selectOnly(transactionItems)
+      ..addColumns([transactionItems.id])
+      ..where(transactionItems.profileId.equals(profileId))
+      ..limit(1);
+    return q.watch().map((rows) => rows.isNotEmpty);
+  }
+
   /// Items with at least one line, filtered by [query], newest purchase first.
   Stream<List<ItemSummary>> watchItemSummaries(int profileId, String query) {
     final needle = normalizeItemName(query);

@@ -81,6 +81,14 @@ void main() {
     expect(await db.select(db.itemComparisons).get(), isEmpty);
   }
 
+  test('watchHasItems is false until a receipt is saved, scoped to profile', () async {
+    expect(await dao.watchHasItems(profileId).first, isFalse);
+    await save(draft());
+    expect(await dao.watchHasItems(profileId).first, isTrue);
+    final other = await addProfile('Other');
+    expect(await dao.watchHasItems(other).first, isFalse);
+  });
+
   test('saveScannedReceipt creates transaction, items, names, aliases', () async {
     final txId = await save(draft());
 

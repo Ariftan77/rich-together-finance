@@ -8,6 +8,22 @@ import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../shared/widgets/premium_gate_modal.dart';
 import '../../../transactions/presentation/screens/transaction_entry_screen.dart';
+import 'receipt_providers.dart';
+
+/// Whether the active profile has any saved receipt line.
+final hasAnyItemsProvider = StreamProvider.autoDispose<bool>((ref) {
+  final profileId = ref.watch(activeProfileIdProvider);
+  if (profileId == null) return Stream.value(false);
+  return ref.watch(itemDaoProvider).watchHasItems(profileId);
+});
+
+/// Item entry points (the Items button, the backup note) show while the
+/// `receipt_scan_enabled` switch is on, or when the profile already has items,
+/// so turning the switch off later never hides a user's price history.
+final itemsFeatureVisibleProvider = Provider.autoDispose<bool>((ref) {
+  if (ref.watch(receiptScanFlagProvider)) return true;
+  return ref.watch(hasAnyItemsProvider).value ?? false;
+});
 
 /// Items with at least one purchase whose name contains [query].
 final itemSummariesProvider = StreamProvider.autoDispose

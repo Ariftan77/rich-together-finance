@@ -14,6 +14,7 @@ import 'package:rich_together/core/providers/database_providers.dart';
 import 'package:rich_together/core/providers/service_providers.dart';
 import 'package:rich_together/features/accounts/presentation/providers/balance_provider.dart';
 import 'package:rich_together/features/receipt_items/presentation/providers/item_providers.dart';
+import 'package:rich_together/features/receipt_items/presentation/providers/receipt_providers.dart';
 import 'package:rich_together/features/receipt_items/presentation/screens/items_screen.dart';
 import 'package:rich_together/features/reports/presentation/providers/report_details_providers.dart';
 import 'package:rich_together/features/transactions/presentation/providers/search_provider.dart';
@@ -98,6 +99,7 @@ void main() {
       settle: false,
       child: const TransactionsHistoryScreen(),
       overrides: [
+        receiptScanFlagProvider.overrideWith((ref) => true),
         premiumStatusProvider.overrideWithValue(false),
         itemsPremiumGateProvider.overrideWithValue((_, _) async => false),
         convertedFilteredTransactionsProvider.overrideWith(
