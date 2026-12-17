@@ -307,73 +307,9 @@ not change the transaction amount.
   search and chart; EN/ID × 4 themes screenshots, same as the debt feature.
 - Real receipt accuracy: owner tests after release (no fixed receipt set).
 
-## 13. Owner setup: OpenRouter key in Supabase (step by step)
+## 13. Owner setup
 
-Order matters: database table first, then secrets, then deploy, then the flag.
-
-### 13.1 OpenRouter
-
-1. openrouter.ai → **Keys** → **Create key**. Name it e.g. `scan-receipt`, and set a **credit
-   limit** on the key (e.g. $10). That limit is the hard spend ceiling if everything else fails.
-2. openrouter.ai → **Settings → Privacy**: leave training on prompts **off**. The function also
-   sends `provider.data_collection = "deny"` on every call, so OpenRouter only routes to upstream
-   providers that do not store or train on the request. If no such route exists for the chosen
-   model, the call fails (the user sees "try again later") instead of sending the receipt elsewhere.
-3. Pick the model on openrouter.ai/models: filter by **image input** and **structured outputs**,
-   and copy the id exactly (Gemini Flash-Lite looks like `google/gemini-…-flash-lite`).
-
-### 13.2 Supabase
-
-4. Run **only** `supabase/migrations/20261215_scan_usage.sql` in Supabase Dashboard → **SQL
-   Editor**. Do **not** use `supabase db push`: migrations in this repo are applied by hand, and
-   `db push` could also apply `20261215_receipt_items.sql`, which is for the sync feature that is
-   not live yet.
-5. Set the secrets (Dashboard → Edge Functions → Secrets, or from the project folder):
-   ```
-   supabase secrets set AI_PROVIDER=openrouter
-   supabase secrets set OPENROUTER_API_KEY=<key from step 1>
-   supabase secrets set AI_MODEL=<model id from step 3>
-   supabase secrets set AI_PROVIDER_LABEL="OpenRouter (Google Gemini)"
-   supabase secrets set SCAN_GLOBAL_MONTHLY_CAP=3000
-   # Optional: cap successful scans per UTC+7 day across all users. Unset, blank or not a
-   # positive integer = no daily cap.
-   supabase secrets set SCAN_GLOBAL_DAILY_CAP=300
-   ```
-   The label is what users agree to in the consent sheet, so it must name who sees the photo.
-   Changing it later makes every user see the consent sheet again.
-6. Deploy: `supabase functions deploy scan-receipt`.
-
-### 13.3 Before you test
-
-7. Firebase Console → Remote Config → set `receipt_scan_enabled` to `true` and publish. The app has
-   no debug override; with the flag off the scan button is hidden. Turning it on is safe **only
-   while no store build contains this feature**. After this version is released, test with a
-   Remote Config condition that matches only your device instead.
-8. Use a test account that is premium **on the server**: a real store purchase (sandbox/test
-   track) or a redeemed voucher. Setting `premium_type` by hand does not count; the server ignores
-   it.
-9. Smoke test on a real phone, including one cheap Android phone:
-   - a short receipt and a long supermarket receipt (30+ lines);
-   - a blurry photo (expect the "couldn't read" path, not a crash);
-   - a receipt in a different currency from the wallet (saving must be blocked);
-   - scan the same item twice on different days and check the price chart;
-   - in Supabase → Table editor → `scan_usage`, check each scan wrote one row with outcome
-     `success` and non-zero tokens; on openrouter.ai → Activity, check the cost per scan.
-10. Check both languages and all four themes on the consent sheet, review screen and items screen.
-
-### 13.4 Before public release
-
-11. Count paying users the server cannot verify (premium only on the `users` row, with no store
-    receipt or voucher row). They would see an upsell instead of the scan.
-12. Update the privacy policy, App Store privacy labels and Play Data safety form: receipt photos
-    are sent to OpenRouter and the model provider (UU PDP).
-13. Release the build with `receipt_scan_enabled` **off**, then turn it on.
-
-### 13.5 Switching provider later
-
-No app release needed. Change `AI_MODEL` to another OpenRouter model, or set `AI_PROVIDER=gemini`
-with `GEMINI_API_KEY`, or `AI_PROVIDER=openai_compatible` with `AI_BASE_URL` and `AI_API_KEY`. Update
-`AI_PROVIDER_LABEL` to match; users see the consent sheet again.
+Moved to [`docs/receipt-scan-setup.md`](../../receipt-scan-setup.md): setup, testing and pre-release checklist.
 
 ## 14. Risks and open items for the builder
 
