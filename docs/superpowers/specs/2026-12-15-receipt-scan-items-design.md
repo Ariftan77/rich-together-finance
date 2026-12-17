@@ -52,7 +52,7 @@ input method. Items only exist because a scan produced them.
 | Spend safety | Global monthly scan ceiling (secret `SCAN_GLOBAL_MONTHLY_CAP`, e.g. 3000) stops all scanning when reached. Failed provider calls don't use the 60 but have their own cap of 20/month per identity. | User accepted Claude's proposal |
 | Currency mismatch | Blocked. Wallet picker only lists wallets in the receipt's currency; the user can correct the detected currency. No conversion this release. | User |
 | AI host | Supabase Edge Function (purchase tables already there). | User chose Supabase/Cloudflare; Claude picked Supabase |
-| Provider | Gemini Flash-Lite, paid tier, primary. DeepSeek as alternative via config. Owner will test on real receipts after release. | User |
+| Provider | OpenRouter (owner already has a key and credits), with a Gemini Flash-Lite model. Direct Gemini and any OpenAI-compatible API remain alternatives via config. Changed 2026-12-17 from direct Gemini. Owner will test on real receipts. | User |
 | Chart | X = date, Y = price (Rp). Up to 5 items, one line each, points only on purchase dates. Change summary under the chart (first → latest, %). Comparisons remembered per item. | User (chart, 5 max); Claude (summary, remembered) |
 | Post-save fixes | User can rename an item line, change qty/price, or delete a line on a transaction that already has items. | Claude's reading of the user's answers; confirm |
 | Data model | Approach A: separate tables. | User |
@@ -203,7 +203,7 @@ response (the alias wins over the AI's name).
    Optional `SCAN_GLOBAL_DAILY_CAP`: all identities since 00:00 UTC+7 today ≥ cap → the same
    `temporarily_unavailable` and alert log.
 4. Rate limit: ≤5 requests per identity per minute.
-5. Call provider (`AI_PROVIDER` = `gemini` | `deepseek`, `AI_MODEL`, matching API key secret) with
+5. Call provider (`AI_PROVIDER` = `openrouter` | `gemini` | `openai_compatible`, `AI_MODEL`, matching API key secret) with
    a JSON-schema-constrained response. Timeout 30 s.
 6. Validate the AI JSON against the schema; drop malformed lines; reject if no total and no lines
    → `unreadable`.
@@ -232,7 +232,7 @@ policies (service role only).
 
 Consent sheet (ID/EN) before the first scan, re-shown if the provider changes in a way that changes
 the disclosure (server returns `provider_label`; app compares to the accepted one):
-- Your receipt photo is sent to **<provider label, e.g. Google Gemini>** to read the items.
+- Your receipt photo is sent to **<provider label, e.g. OpenRouter (Google Gemini)>** to read the items.
 - It is used only to read this receipt and isn't kept on our server.
 - Item names and prices are saved on your phone only.
 - 60 scans per month.
@@ -307,33 +307,73 @@ not change the transaction amount.
   search and chart; EN/ID × 4 themes screenshots, same as the debt feature.
 - Real receipt accuracy: owner tests after release (no fixed receipt set).
 
-## 13. Owner setup: Gemini key in Supabase (step by step)
+## 13. Owner setup: OpenRouter key in Supabase (step by step)
 
-1. Go to **aistudio.google.com** → sign in → **Get API key** → **Create API key** (create or pick
-   a Google Cloud project).
-2. In that project, **enable billing** (Google Cloud Console → Billing → link a billing account).
-   Paid tier is required: free-tier data may be used by Google to improve products, and free
-   limits are shared across all your users.
-3. Cloud Console → Billing → **Budgets & alerts** → create a budget (e.g. $10/month) with email
-   alerts at 50/90/100%.
-4. Check the current Flash-Lite model id on ai.google.dev/gemini-api/docs/pricing.
-5. In the project folder:
+Order matters: database table first, then secrets, then deploy, then the flag.
+
+### 13.1 OpenRouter
+
+1. openrouter.ai → **Keys** → **Create key**. Name it e.g. `scan-receipt`, and set a **credit
+   limit** on the key (e.g. $10). That limit is the hard spend ceiling if everything else fails.
+2. openrouter.ai → **Settings → Privacy**: leave training on prompts **off**. The function also
+   sends `provider.data_collection = "deny"` on every call, so OpenRouter only routes to upstream
+   providers that do not store or train on the request. If no such route exists for the chosen
+   model, the call fails (the user sees "try again later") instead of sending the receipt elsewhere.
+3. Pick the model on openrouter.ai/models: filter by **image input** and **structured outputs**,
+   and copy the id exactly (Gemini Flash-Lite looks like `google/gemini-…-flash-lite`).
+
+### 13.2 Supabase
+
+4. Run **only** `supabase/migrations/20261215_scan_usage.sql` in Supabase Dashboard → **SQL
+   Editor**. Do **not** use `supabase db push`: migrations in this repo are applied by hand, and
+   `db push` could also apply `20261215_receipt_items.sql`, which is for the sync feature that is
+   not live yet.
+5. Set the secrets (Dashboard → Edge Functions → Secrets, or from the project folder):
    ```
-   supabase secrets set GEMINI_API_KEY=<key>
-   supabase secrets set AI_PROVIDER=gemini
-   supabase secrets set AI_MODEL=<model id from step 4>
-   supabase secrets set AI_PROVIDER_LABEL="Google Gemini"
+   supabase secrets set AI_PROVIDER=openrouter
+   supabase secrets set OPENROUTER_API_KEY=<key from step 1>
+   supabase secrets set AI_MODEL=<model id from step 3>
+   supabase secrets set AI_PROVIDER_LABEL="OpenRouter (Google Gemini)"
    supabase secrets set SCAN_GLOBAL_MONTHLY_CAP=3000
-   # Optional: cap successful scans per UTC+7 day across all users (e.g. against a
-   # runaway day). Unset, blank or not a positive integer = no daily cap.
+   # Optional: cap successful scans per UTC+7 day across all users. Unset, blank or not a
+   # positive integer = no daily cap.
    supabase secrets set SCAN_GLOBAL_DAILY_CAP=300
    ```
-   (Or Supabase Dashboard → Edge Functions → Secrets.)
-6. Apply the migration: `supabase db push` (or run the SQL in the dashboard SQL editor).
-7. Deploy: `supabase functions deploy scan-receipt`.
-8. To switch provider later: set `DEEPSEEK_API_KEY`, then change `AI_PROVIDER`, `AI_MODEL`,
-   `AI_PROVIDER_LABEL`. No app release needed; users see the consent sheet again because the
-   label changed.
+   The label is what users agree to in the consent sheet, so it must name who sees the photo.
+   Changing it later makes every user see the consent sheet again.
+6. Deploy: `supabase functions deploy scan-receipt`.
+
+### 13.3 Before you test
+
+7. Firebase Console → Remote Config → set `receipt_scan_enabled` to `true` and publish. The app has
+   no debug override; with the flag off the scan button is hidden. Turning it on is safe **only
+   while no store build contains this feature**. After this version is released, test with a
+   Remote Config condition that matches only your device instead.
+8. Use a test account that is premium **on the server**: a real store purchase (sandbox/test
+   track) or a redeemed voucher. Setting `premium_type` by hand does not count; the server ignores
+   it.
+9. Smoke test on a real phone, including one cheap Android phone:
+   - a short receipt and a long supermarket receipt (30+ lines);
+   - a blurry photo (expect the "couldn't read" path, not a crash);
+   - a receipt in a different currency from the wallet (saving must be blocked);
+   - scan the same item twice on different days and check the price chart;
+   - in Supabase → Table editor → `scan_usage`, check each scan wrote one row with outcome
+     `success` and non-zero tokens; on openrouter.ai → Activity, check the cost per scan.
+10. Check both languages and all four themes on the consent sheet, review screen and items screen.
+
+### 13.4 Before public release
+
+11. Count paying users the server cannot verify (premium only on the `users` row, with no store
+    receipt or voucher row). They would see an upsell instead of the scan.
+12. Update the privacy policy, App Store privacy labels and Play Data safety form: receipt photos
+    are sent to OpenRouter and the model provider (UU PDP).
+13. Release the build with `receipt_scan_enabled` **off**, then turn it on.
+
+### 13.5 Switching provider later
+
+No app release needed. Change `AI_MODEL` to another OpenRouter model, or set `AI_PROVIDER=gemini`
+with `GEMINI_API_KEY`, or `AI_PROVIDER=openai_compatible` with `AI_BASE_URL` and `AI_API_KEY`. Update
+`AI_PROVIDER_LABEL` to match; users see the consent sheet again.
 
 ## 14. Risks and open items for the builder
 
@@ -345,5 +385,6 @@ not change the transaction amount.
   own fix (Supabase Auth or service-role-only writes) without breaking installed builds.
 - Name drift despite aliases (new receipts, new stores) → near-duplicate items. Mitigated by the
   (new) marker and post-save rename; a merge tool is a possible follow-up.
-- Gemini/DeepSeek image accuracy on Indonesian thermal receipts is untested.
+- Model accuracy on Indonesian thermal receipts is untested. With OpenRouter, the upstream route
+  that passes `data_collection: deny` for the chosen model is also unverified until the first real call.
 - Cost estimate ≈ $0.004–0.006 per scan (≈ $0.20/user/month at 30 scans); verify on first bills.
