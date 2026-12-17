@@ -12,7 +12,7 @@ Do these in order. Tick each box as you go.
       Set a **credit limit** on the key (e.g. $10). This is your hard spend ceiling.
 - [ ] **2. Check privacy.** openrouter.ai → **Settings → Privacy**: training on prompts must be **off**.
 - [ ] **3. Pick the model.** openrouter.ai/models → filter **image input** + **structured outputs** →
-      copy the Gemini Flash-Lite id exactly (looks like `google/gemini-…-flash-lite`).
+      copy the id exactly (currently `deepseek/deepseek-v4.1-flash-1214`).
 
 ### Supabase
 
@@ -24,8 +24,8 @@ Do these in order. Tick each box as you go.
   ```
   supabase secrets set AI_PROVIDER=openrouter
   supabase secrets set OPENROUTER_API_KEY=<key from step 1>
-  supabase secrets set AI_MODEL=<model id from step 3>
-  supabase secrets set AI_PROVIDER_LABEL="OpenRouter (Google Gemini)"
+  supabase secrets set AI_MODEL=deepseek/deepseek-v4.1-flash-1214
+  supabase secrets set AI_PROVIDER_LABEL="OpenRouter (DeepSeek)"
   supabase secrets set SCAN_GLOBAL_MONTHLY_CAP=3000
   supabase secrets set SCAN_GLOBAL_DAILY_CAP=300
   ```
@@ -64,7 +64,7 @@ Pick another model in step 3 and update `AI_MODEL`. Don't remove the privacy set
 
 - [ ] **12. Count paying users the server can't recognise.** These are users with premium only on the `users` row,
       with no store receipt or voucher. They would see an upsell instead of the scan button.
-- [ ] **13. Update privacy disclosures.** Receipt photos now go to OpenRouter and Google. Update:
+- [ ] **13. Update privacy disclosures.** Receipt photos now go to OpenRouter and the companies it routes to for hosting the DeepSeek model. Update:
   - [ ] privacy policy
   - [ ] App Store privacy labels
   - [ ] Play Store Data safety form
