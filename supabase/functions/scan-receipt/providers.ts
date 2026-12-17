@@ -125,13 +125,104 @@ export function openAiCompatibleProvider(
 }
 
 /**
+ * Converts Gemini's OpenAPI-subset schema (RESPONSE_SCHEMA) into standard JSON
+ * Schema: lowercase types, and `nullable: true` becomes a `[type, "null"]` union.
+ */
+export function toJsonSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(toJsonSchema);
+  if (node === null || typeof node !== 'object') return node;
+  const src = node as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(src)) {
+    if (k === 'nullable') continue;
+    if (k === 'type' && typeof v === 'string') {
+      const t = v.toLowerCase();
+      out.type = src.nullable === true ? [t, 'null'] : t;
+    } else if (k === 'properties' && v && typeof v === 'object') {
+      out.properties = Object.fromEntries(
+        Object.entries(v as Record<string, unknown>).map(([pk, pv]) => [pk, toJsonSchema(pv)]),
+      );
+    } else if (k === 'items') {
+      out.items = toJsonSchema(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+
+// Bounds output spend per call; a 100-line receipt is well under this.
+const OPENROUTER_MAX_TOKENS = 8192;
+
+/**
+ * OpenRouter (OpenAI-style chat/completions). Routing is restricted to
+ * upstream providers that neither store nor train on the request
+ * (`data_collection: deny`) and that honour the JSON schema
+ * (`require_parameters`); if no such route exists the call fails rather than
+ * silently sending receipts somewhere less private.
+ */
+export function openRouterProvider(
+  apiKey: string,
+  model: string,
+  fetchFn: FetchFn = fetch,
+): AiProvider {
+  return {
+    name: 'openrouter',
+    model,
+    async extract({ imageB64, prompt, schema }) {
+      const res = await fetchFn(OPENROUTER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          max_tokens: OPENROUTER_MAX_TOKENS,
+          provider: { data_collection: 'deny', require_parameters: true },
+          // strict:false — the schema has optional fields, which strict mode forbids.
+          response_format: {
+            type: 'json_schema',
+            json_schema: { name: 'receipt', strict: false, schema: toJsonSchema(schema) },
+          },
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageB64}` } },
+            ],
+          }],
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        await res.body?.cancel();
+        throw new Error(`openrouter HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      // OpenRouter can report an upstream failure inside a 200 body.
+      if (data?.error) {
+        const code = typeof data.error.code === 'number' ? data.error.code : 'unknown';
+        throw new Error(`openrouter error ${code}`);
+      }
+      return {
+        json: parseModelJson(data?.choices?.[0]?.message?.content),
+        inputTokens: count(data?.usage?.prompt_tokens),
+        outputTokens: count(data?.usage?.completion_tokens),
+      };
+    },
+  };
+}
+
+/**
  * Builds the provider from secrets. Throws when misconfigured so the function
  * refuses to serve instead of guessing a model or key.
- *   AI_PROVIDER = gemini | openai_compatible
- *   AI_MODEL    (required, never hardcoded)
+ *   AI_PROVIDER = openrouter | gemini | openai_compatible
+ *   AI_MODEL    (required, never hardcoded; for openrouter e.g. "google/<model>")
+ *   openrouter:        OPENROUTER_API_KEY
  *   gemini:            GEMINI_API_KEY
  *   openai_compatible: AI_BASE_URL, AI_API_KEY
- *   AI_PROVIDER_LABEL  shown in the consent sheet (default "Google Gemini" for gemini; required otherwise)
+ *   AI_PROVIDER_LABEL  shown in the consent sheet (defaults: "OpenRouter", "Google Gemini";
+ *                      required for openai_compatible)
  */
 export function providerFromEnv(
   env: (k: string) => string | undefined = (k) => Deno.env.get(k),
@@ -141,6 +232,11 @@ export function providerFromEnv(
   if (!model) throw new Error('AI_MODEL is not set');
   const label = env('AI_PROVIDER_LABEL');
 
+  if (kind === 'openrouter') {
+    const key = env('OPENROUTER_API_KEY');
+    if (!key) throw new Error('OPENROUTER_API_KEY is not set');
+    return { provider: openRouterProvider(key, model), label: label || 'OpenRouter' };
+  }
   if (kind === 'gemini') {
     const key = env('GEMINI_API_KEY');
     if (!key) throw new Error('GEMINI_API_KEY is not set');
@@ -153,5 +249,5 @@ export function providerFromEnv(
     if (!label) throw new Error('AI_PROVIDER_LABEL is required for openai_compatible');
     return { provider: openAiCompatibleProvider(baseUrl, key, model), label };
   }
-  throw new Error(`AI_PROVIDER must be "gemini" or "openai_compatible"`);
+  throw new Error(`AI_PROVIDER must be "openrouter", "gemini" or "openai_compatible"`);
 }

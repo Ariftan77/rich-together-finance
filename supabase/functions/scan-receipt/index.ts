@@ -9,8 +9,9 @@
 // Requires migration 20261215_scan_usage.sql to be applied first.
 //
 // Required secrets (Supabase dashboard > Edge Functions > Secrets):
-//   AI_PROVIDER              — gemini | openai_compatible
+//   AI_PROVIDER              — openrouter | gemini | openai_compatible
 //   AI_MODEL                 — provider model id (never hardcoded)
+//   OPENROUTER_API_KEY       — when AI_PROVIDER=openrouter
 //   GEMINI_API_KEY           — when AI_PROVIDER=gemini
 //   AI_BASE_URL, AI_API_KEY  — when AI_PROVIDER=openai_compatible
 //   AI_PROVIDER_LABEL        — consent-sheet label (required for openai_compatible)
