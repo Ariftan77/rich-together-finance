@@ -3,12 +3,13 @@ import '../database.dart';
 import '../tables/transactions.dart';
 import '../tables/accounts.dart';
 import '../tables/categories.dart';
+import '../tables/transaction_items.dart';
 import '../../models/enums.dart';
 
 part 'transaction_dao.g.dart';
 
 /// Data Access Object for Transaction operations
-@DriftAccessor(tables: [Transactions, Accounts, Categories])
+@DriftAccessor(tables: [Transactions, Accounts, Categories, TransactionItems])
 class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDaoMixin {
   TransactionDao(super.db);
 
@@ -103,8 +104,10 @@ class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDao
   }
 
   /// Delete a transaction
-  Future<int> deleteTransaction(int id) =>
-      (delete(transactions)..where((t) => t.id.equals(id))).go();
+  Future<int> deleteTransaction(int id) => transaction(() async {
+        await (delete(transactionItems)..where((i) => i.transactionId.equals(id))).go();
+        return (delete(transactions)..where((t) => t.id.equals(id))).go();
+      });
 
   Future<void> _updateAccountActivity(int accountId) async {
     await (update(accounts)..where((a) => a.id.equals(accountId)))
@@ -217,8 +220,15 @@ class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDao
   /// Delete every transaction linked to a debt (creation + payments).
   /// Used when the debt record itself is removed, so no orphan rows keep
   /// affecting account balances.
-  Future<int> deleteTransactionsByDebt(int debtId) =>
-      (delete(transactions)..where((t) => t.debtId.equals(debtId))).go();
+  Future<int> deleteTransactionsByDebt(int debtId) => transaction(() async {
+        final ids = (await (select(transactions)..where((t) => t.debtId.equals(debtId))).get())
+            .map((t) => t.id)
+            .toList();
+        if (ids.isNotEmpty) {
+          await (delete(transactionItems)..where((i) => i.transactionId.isIn(ids))).go();
+        }
+        return (delete(transactions)..where((t) => t.debtId.equals(debtId))).go();
+      });
 
   /// Legacy fallback: find a transaction that likely matches a debt creation.
   /// Matches on accountId, amount, and approximate time.

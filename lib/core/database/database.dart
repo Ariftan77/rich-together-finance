@@ -31,6 +31,10 @@ import 'tables/budget_categories.dart';
 import 'tables/debts.dart';
 import 'tables/recurring.dart';
 import 'tables/daily_exchange_rates.dart';
+import 'tables/item_names.dart';
+import 'tables/transaction_items.dart';
+import 'tables/item_aliases.dart';
+import 'tables/item_comparisons.dart';
 
 part 'database.g.dart';
 
@@ -54,6 +58,10 @@ part 'database.g.dart';
   Debts,
   Recurring,
   DailyExchangeRates,
+  ItemNames,
+  TransactionItems,
+  ItemAliases,
+  ItemComparisons,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(EncryptionService encryptionService)
@@ -63,13 +71,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
+        await _createItemIndexes();
         // Create default profile (categories & accounts are seeded during onboarding)
         await _createDefaultProfile();
       },
@@ -291,8 +300,53 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(goalInvestments);
           } catch (_) {}
         }
+        if (from < 27) {
+          // Receipt scanning: item tables, receipt columns on transactions.
+          // All additive; restored backups may already have any of them.
+          try {
+            await m.createTable(itemNames);
+          } catch (_) {}
+          try {
+            await m.createTable(transactionItems);
+          } catch (_) {}
+          try {
+            await m.createTable(itemAliases);
+          } catch (_) {}
+          try {
+            await m.createTable(itemComparisons);
+          } catch (_) {}
+          try {
+            await m.addColumn(transactions, transactions.receiptPhotoPath);
+          } catch (_) {}
+          try {
+            await m.addColumn(transactions, transactions.storeName);
+          } catch (_) {}
+          try {
+            await _createItemIndexes();
+          } catch (_) {}
+        }
       },
     );
+  }
+
+  /// Indexes for the v27 item tables. Idempotent (IF NOT EXISTS), used by both
+  /// onCreate and the v27 upgrade block.
+  Future<void> _createItemIndexes() async {
+    const statements = [
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_item_names_profile_norm '
+          'ON item_names (profile_id, normalized_name)',
+      'CREATE INDEX IF NOT EXISTS idx_transaction_items_transaction '
+          'ON transaction_items (transaction_id)',
+      'CREATE INDEX IF NOT EXISTS idx_transaction_items_item_name '
+          'ON transaction_items (item_name_id)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_item_aliases_profile_store_raw '
+          'ON item_aliases (profile_id, store_key, raw_key)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_item_comparisons_pair '
+          'ON item_comparisons (anchor_item_name_id, compared_item_name_id)',
+    ];
+    for (final sql in statements) {
+      await customStatement(sql);
+    }
   }
 
   /// Backfill for schema v22: link existing debt transactions to their debt
@@ -536,7 +590,9 @@ class AppDatabase extends _$AppDatabase {
 
   /// Deletes all data for a specific profile, then deletes the profile itself.
   /// Throws if trying to delete the last remaining profile.
-  Future<void> clearAndDeleteProfile(int profileId) async {
+  /// Returns the profile's receipt photo paths, collected inside the same DB
+  /// transaction, so the caller can delete those files after the commit.
+  Future<List<String>> clearAndDeleteProfile(int profileId) async {
     final profileCount = await profiles.count().getSingle();
     if (profileCount <= 1) {
       throw Exception('Cannot delete the last profile');
@@ -552,7 +608,16 @@ class AppDatabase extends _$AppDatabase {
           .write(const ProfilesCompanion(isActive: Value(true)));
     }
 
-    await transaction(() async {
+    return transaction(() async {
+      final photoRows = await (selectOnly(transactions)
+            ..addColumns([transactions.receiptPhotoPath])
+            ..where(transactions.profileId.equals(profileId) &
+                transactions.receiptPhotoPath.isNotNull()))
+          .get();
+      final photoPaths = [
+        for (final r in photoRows) r.read(transactions.receiptPhotoPath)!,
+      ];
+
       // Delete children of holdings before holdings itself
       final profileHoldings = await (select(holdings)..where((h) => h.profileId.equals(profileId))).get();
       for (final h in profileHoldings) {
@@ -571,6 +636,10 @@ class AppDatabase extends _$AppDatabase {
         await (delete(budgetCategories)..where((bc) => bc.budgetId.equals(b.id))).go();
       }
 
+      await (delete(itemComparisons)..where((c) => c.profileId.equals(profileId))).go();
+      await (delete(itemAliases)..where((a) => a.profileId.equals(profileId))).go();
+      await (delete(transactionItems)..where((i) => i.profileId.equals(profileId))).go();
+      await (delete(itemNames)..where((n) => n.profileId.equals(profileId))).go();
       await (delete(transactions)..where((t) => t.profileId.equals(profileId))).go();
       await (delete(recurring)..where((r) => r.profileId.equals(profileId))).go();
       await (delete(budgets)..where((b) => b.profileId.equals(profileId))).go();
@@ -583,6 +652,7 @@ class AppDatabase extends _$AppDatabase {
       await (delete(accounts)..where((a) => a.profileId.equals(profileId))).go();
       await (delete(userSettings)..where((s) => s.profileId.equals(profileId))).go();
       await (delete(profiles)..where((p) => p.id.equals(profileId))).go();
+      return photoPaths;
     });
   }
 
@@ -591,6 +661,10 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       // 1. Delete all data from all tables
       // Order matters due to foreign key constraints (delete children first)
+      await delete(itemComparisons).go();
+      await delete(itemAliases).go();
+      await delete(transactionItems).go();
+      await delete(itemNames).go();
       await delete(transactions).go();
       await delete(investmentTransactions).go();
       await delete(recurring).go();

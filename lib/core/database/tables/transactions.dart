@@ -24,6 +24,9 @@ class Transactions extends Table {
   /// Links this transaction to the debt it belongs to (creation or payment).
   /// Null for non-debt transactions and legacy rows that could not be matched.
   IntColumn get debtId => integer().nullable().references(Debts, #id)();
+  /// Local path of the scanned receipt photo, if any.
+  TextColumn get receiptPhotoPath => text().nullable()();
+  TextColumn get storeName => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   TextColumn get remoteId => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().nullable()();

@@ -20,6 +20,7 @@ class RemoteConfigService {
         'premium_enabled': false,
         'voucher_enabled': false,
         'iap_enabled': false,
+        'receipt_scan_enabled': false,
         'email_app_key': 'axiomtech.dev@gmail.com',
       });
 
@@ -38,6 +39,8 @@ class RemoteConfigService {
   bool get premiumEnabled => _rc?.getBool('premium_enabled') ?? false;
   bool get voucherEnabled => premiumEnabled && (_rc?.getBool('voucher_enabled') ?? false);
   bool get iapEnabled => premiumEnabled && (_rc?.getBool('iap_enabled') ?? false);
+
+  bool get receiptScanEnabled => _rc?.getBool('receipt_scan_enabled') ?? false;
 
   // ── App Config ───────────────────────────────────
   String get emailAppKey => _rc?.getString('email_app_key') ?? 'axiomtech.dev@gmail.com';

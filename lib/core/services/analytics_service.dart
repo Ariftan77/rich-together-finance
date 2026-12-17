@@ -309,6 +309,25 @@ class AnalyticsService {
   }
 
   // ---------------------------------------------------------------------------
+  // Receipt scan events (never carry receipt content)
+  // ---------------------------------------------------------------------------
+
+  static void trackScanStarted() => _logSafe('scan_started');
+
+  static void trackScanSucceeded() => _logSafe('scan_succeeded');
+
+  /// [reason] is the failure type only, e.g. `offline` or `limit_reached`.
+  static void trackScanFailed(String reason) =>
+      _logSafe('scan_failed', {'reason': reason});
+
+  static void trackScanSaved({required int itemCount}) =>
+      _logSafe('scan_saved', {'item_count': itemCount});
+
+  /// [count] is how many items are now compared with the anchor (0-4).
+  static void trackItemCompareAdded({required int count}) =>
+      _logSafe('item_compare_added', {'count': count});
+
+  // ---------------------------------------------------------------------------
   // Internal helpers
   // ---------------------------------------------------------------------------
 
@@ -320,5 +339,17 @@ class AnalyticsService {
     if (prefs.getBool(key) ?? false) return;
     await prefs.setBool(key, true);
     await FirebaseAnalytics.instance.logEvent(name: eventName);
+  }
+
+  /// Like the other events, but also swallows the synchronous error
+  /// `FirebaseAnalytics.instance` throws when Firebase isn't initialised.
+  static void _logSafe(String name, [Map<String, Object>? parameters]) {
+    try {
+      unawaited(
+        FirebaseAnalytics.instance
+            .logEvent(name: name, parameters: parameters)
+            .catchError((_) {}),
+      );
+    } catch (_) {}
   }
 }

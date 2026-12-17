@@ -49,10 +49,12 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Used to photograph receipts so they can be turned into expenses.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Authenticate with Face ID to secure your financial data</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Required to allow you to select files for import and backup.</string>
+	<string>Used to select receipt photos, and files for import and backup.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

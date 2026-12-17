@@ -1,0 +1,3 @@
+/* Indonesian permission prompts (base English values live in Info.plist). */
+"NSCameraUsageDescription" = "Digunakan untuk memotret struk agar bisa diubah menjadi pengeluaran.";
+"NSPhotoLibraryUsageDescription" = "Digunakan untuk memilih foto struk, serta file untuk impor dan cadangan.";

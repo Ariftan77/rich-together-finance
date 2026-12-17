@@ -8,7 +8,6 @@ import '../../../../core/models/enums.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../core/providers/text_size_provider.dart';
-import '../../../../core/providers/database_providers.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
@@ -42,6 +41,7 @@ import '../../../../core/providers/service_providers.dart'
 import '../../../../shared/widgets/premium_gate_modal.dart';
 import '../widgets/announcements_sheet.dart';
 import '../../../home_widgets/presentation/widgets/home_widgets_sheet.dart';
+import '../../../receipt_items/presentation/providers/receipt_providers.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -1109,7 +1109,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
 
       // Perform wipe
-      await ref.read(databaseProvider).clearAllData();
+      await ref.read(receiptDataWipeProvider).clearAllData();
 
       if (!mounted) return;
       // Close loading

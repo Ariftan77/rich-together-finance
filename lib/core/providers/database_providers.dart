@@ -11,6 +11,7 @@ import '../database/daos/budget_dao.dart';
 import '../database/daos/goal_dao.dart';
 import '../database/daos/debt_dao.dart';
 import '../database/daos/recurring_dao.dart';
+import '../database/daos/item_dao.dart';
 import '../services/export_service.dart';
 import 'profile_provider.dart';
 
@@ -174,4 +175,10 @@ final recurringStreamProvider = StreamProvider<List<RecurringData>>((ref) {
 
   final recurringDao = ref.watch(recurringDaoProvider);
   return recurringDao.watchAllRecurringIncludingInactive(profileId);
+});
+
+/// Item DAO provider (receipt line items, price history)
+final itemDaoProvider = Provider<ItemDao>((ref) {
+  final db = ref.watch(databaseProvider);
+  return ItemDao(db);
 });

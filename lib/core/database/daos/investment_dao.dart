@@ -3,6 +3,7 @@ import '../../models/enums.dart';
 import '../database.dart';
 import '../tables/investment_assets.dart';
 import '../tables/investment_snapshots.dart';
+import '../tables/transaction_items.dart';
 import '../tables/transactions.dart';
 
 part 'investment_dao.g.dart';
@@ -11,7 +12,8 @@ part 'investment_dao.g.dart';
 ///
 /// Every method is profile-scoped — snapshots of another profile's assets must
 /// never leak into a chart or into net worth.
-@DriftAccessor(tables: [InvestmentAssets, InvestmentSnapshots, Transactions])
+@DriftAccessor(
+    tables: [InvestmentAssets, InvestmentSnapshots, Transactions, TransactionItems])
 class InvestmentDao extends DatabaseAccessor<AppDatabase>
     with _$InvestmentDaoMixin {
   InvestmentDao(super.db);
@@ -222,6 +224,9 @@ class InvestmentDao extends DatabaseAccessor<AppDatabase>
         if (s.transactionId != null) s.transactionId!,
     ];
     if (ids.isEmpty) return;
-    await (delete(transactions)..where((t) => t.id.isIn(ids))).go();
+    await transaction(() async {
+      await (delete(transactionItems)..where((i) => i.transactionId.isIn(ids))).go();
+      await (delete(transactions)..where((t) => t.id.isIn(ids))).go();
+    });
   }
 }
