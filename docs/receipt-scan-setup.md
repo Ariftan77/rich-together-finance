@@ -30,6 +30,9 @@ Do these in order. Tick each box as you go.
   supabase secrets set SCAN_GLOBAL_DAILY_CAP=300
   ```
 
+  Optional: `AI_REASONING_EFFORT` (default `none`). Try `low` if items are misread; higher values
+  risk timeouts on long receipts. For a model without reasoning support, set it to `omit`.
+
   The label is what users agree to in the consent sheet. If you change it later, everyone sees
   the consent sheet again.
 - [ ] **6. Deploy.** `supabase functions deploy scan-receipt`
@@ -46,6 +49,7 @@ Do these in order. Tick each box as you go.
 - [ ] **9. Scan on a real phone** (one iPhone + one cheap Android):
   - [ ] a short receipt
   - [ ] a long supermarket receipt (30+ lines)
+  - [ ] a receipt with discounts: the unit price must be what you paid
   - [ ] a blurry photo: should say it couldn't read it, not crash
   - [ ] a receipt in a different currency from the wallet: saving must be blocked
   - [ ] the same item on two different days: check the price chart
@@ -56,7 +60,8 @@ Do these in order. Tick each box as you go.
       and Default / Dark / Light / System themes.
 
 **If every scan says "try again later":** OpenRouter found no private route for that model.
-Pick another model in step 3 and update `AI_MODEL`. Don't remove the privacy setting.
+If the model has no reasoning support, set `AI_REASONING_EFFORT=omit`. Otherwise pick another
+model in step 3 and update `AI_MODEL`. Don't remove the privacy setting.
 
 ---
 
