@@ -31,7 +31,7 @@ export function buildPrompt(ctx: PromptContext): string {
     '1. Numbers: receipts are usually Indonesian. In Indonesian format "." groups thousands and "," is the decimal separator, so "28.900" = 28900 and "28.900,50" = 28900.5. In English format "28,900.00" = 28900. Return plain numbers.',
     '2. Item names: expand abbreviations into a readable product name, keeping brand, variant and size (e.g. "INDOMIE GRG 85G" -> "Indomie Goreng 85g"). Keep the original line in raw_text.',
     '3. Reuse a name from CANDIDATE ITEMS verbatim (and set name_is_existing = true) only when it is clearly the same product, including variant and size. Otherwise write a new name and set name_is_existing = false.',
-    '4. Discounts: fold discount / potongan / promo lines into the item directly above them (reduce that line_total). Do not output discount lines as items.',
+    '4. Discounts: fold discount / potongan / promo lines into the item directly above them (reduce that line_total, and set unit_price to line_total / quantity). Do not output discount lines as items.',
     '5. quantity defaults to 1. line_total is the amount paid for the line after its discount.',
     '6. Category: prefer an existing category id from CATEGORIES (category.existing_id). Only if none fits, give category.new_name (and new_parent_id when a parent fits).',
     '7. title_suggestion: a short expense title. Reuse one from RECENT TITLES verbatim when it fits (title_is_existing = true).',

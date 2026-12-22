@@ -156,6 +156,23 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 // Bounds output spend per call; a 100-line receipt is well under this.
 const OPENROUTER_MAX_TOKENS = 8192;
 
+const REASONING_EFFORTS = ['none', 'low', 'medium', 'high', 'omit'] as const;
+
+/**
+ * Thinking tokens count against both the timeout and max_tokens, and some
+ * models think at high effort unless told otherwise, so the default is 'none'.
+ * 'omit' leaves the field out: with require_parameters, sending it to a model
+ * without reasoning support would leave no route.
+ */
+type ReasoningEffort = typeof REASONING_EFFORTS[number];
+
+function parseReasoningEffort(raw: string | undefined): ReasoningEffort {
+  const value = raw?.trim() || 'none';
+  const effort = REASONING_EFFORTS.find((e) => e === value);
+  if (!effort) throw new Error(`AI_REASONING_EFFORT must be one of ${REASONING_EFFORTS.join(', ')}`);
+  return effort;
+}
+
 /**
  * OpenRouter (OpenAI-style chat/completions). Routing is restricted to
  * upstream providers that neither store nor train on the request
@@ -167,6 +184,7 @@ export function openRouterProvider(
   apiKey: string,
   model: string,
   fetchFn: FetchFn = fetch,
+  reasoning: ReasoningEffort = 'none',
 ): AiProvider {
   return {
     name: 'openrouter',
@@ -178,6 +196,7 @@ export function openRouterProvider(
         body: JSON.stringify({
           model,
           max_tokens: OPENROUTER_MAX_TOKENS,
+          ...(reasoning === 'omit' ? {} : { reasoning: { effort: reasoning } }),
           provider: { data_collection: 'deny', require_parameters: true },
           // strict:false — the schema has optional fields, which strict mode forbids.
           response_format: {
@@ -218,7 +237,7 @@ export function openRouterProvider(
  * refuses to serve instead of guessing a model or key.
  *   AI_PROVIDER = openrouter | gemini | openai_compatible
  *   AI_MODEL    (required, never hardcoded; for openrouter e.g. "google/<model>")
- *   openrouter:        OPENROUTER_API_KEY
+ *   openrouter:        OPENROUTER_API_KEY, AI_REASONING_EFFORT (optional)
  *   gemini:            GEMINI_API_KEY
  *   openai_compatible: AI_BASE_URL, AI_API_KEY
  *   AI_PROVIDER_LABEL  shown in the consent sheet (defaults: "OpenRouter", "Google Gemini";
@@ -226,6 +245,7 @@ export function openRouterProvider(
  */
 export function providerFromEnv(
   env: (k: string) => string | undefined = (k) => Deno.env.get(k),
+  fetchFn: FetchFn = fetch,
 ): { provider: AiProvider; label: string } {
   const kind = env('AI_PROVIDER');
   const model = env('AI_MODEL');
@@ -235,7 +255,11 @@ export function providerFromEnv(
   if (kind === 'openrouter') {
     const key = env('OPENROUTER_API_KEY');
     if (!key) throw new Error('OPENROUTER_API_KEY is not set');
-    return { provider: openRouterProvider(key, model), label: label || 'OpenRouter' };
+    const reasoning = parseReasoningEffort(env('AI_REASONING_EFFORT'));
+    return {
+      provider: openRouterProvider(key, model, fetchFn, reasoning),
+      label: label || 'OpenRouter',
+    };
   }
   if (kind === 'gemini') {
     const key = env('GEMINI_API_KEY');

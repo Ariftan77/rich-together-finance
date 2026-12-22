@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -10,12 +11,14 @@ import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/service_providers.dart';
 import '../../../../core/services/iap_service.dart';
 import '../../../../core/services/premium_auth_service.dart';
-import '../../../../core/services/remote_config_service.dart';
 import '../../../../shared/widgets/premium_gate_modal.dart';
 import '../../data/receipt_data_wipe.dart';
 import '../../data/receipt_photo_store.dart';
 import '../../data/receipt_scan_service.dart';
 import '../../data/scan_consent_store.dart';
+
+export '../../../../core/providers/service_providers.dart'
+    show receiptScanFlagProvider;
 
 final receiptScanServiceProvider = Provider<ReceiptScanService>(
   (ref) => const ReceiptScanService(invoke: ReceiptScanService.supabaseInvoke),
@@ -35,12 +38,6 @@ final receiptDataWipeProvider = Provider<ReceiptDataWipe>(
 
 final scanConsentStoreProvider = Provider<ScanConsentStore>(
   (ref) => ScanConsentStore(),
-);
-
-/// Remote Config kill switch `receipt_scan_enabled` (default false). The scan
-/// button shows whenever this is on; free users get the premium gate.
-final receiptScanFlagProvider = Provider<bool>(
-  (ref) => RemoteConfigService().receiptScanEnabled,
 );
 
 /// Scanning itself is allowed only for premium users while the flag is on.
@@ -69,6 +66,14 @@ final receiptImagePickerProvider = Provider<Future<XFile?> Function(ImageSource)
   (ref) => (source) => ImagePicker().pickImage(source: source),
 );
 
+/// A photo taken just before Android closed the app, if any.
+final receiptLostPhotoProvider = Provider<Future<XFile?> Function()>(
+  (ref) => () async {
+    if (!Platform.isAndroid) return null;
+    return (await ImagePicker().retrieveLostData()).files?.firstOrNull;
+  },
+);
+
 /// Compresses a picked photo into the JPEG the server accepts.
 final receiptImagePreparerProvider = Provider<Future<Uint8List> Function(XFile)>(
   (ref) => prepareImage,
@@ -81,8 +86,21 @@ final scanIdentityProvider = Provider<Future<Map<String, dynamic>> Function()>(
 
 /// The one identity field the scan-receipt function expects: `user_id` when
 /// signed in, otherwise the same temporary id [IapService] sends.
-Future<Map<String, dynamic>> scanIdentity() async {
-  final userId = PremiumAuthService().userId;
-  if (userId != null && userId.isNotEmpty) return {'user_id': userId};
-  return {'temporary_user_id': await IapService().getOrCreateTemporaryUserId()};
+Future<Map<String, dynamic>> scanIdentity() => resolveScanIdentity(
+  waitForSession: PremiumAuthService().waitForSessionRestore,
+  userId: () => PremiumAuthService().userId,
+  temporaryId: IapService().getOrCreateTemporaryUserId,
+);
+
+Future<Map<String, dynamic>> resolveScanIdentity({
+  required Future<void> Function() waitForSession,
+  required String? Function() userId,
+  required Future<String> Function() temporaryId,
+}) async {
+  // Right after launch a signed-in user's session may still be restoring;
+  // sending the temporary id then would look like a non-premium user.
+  if (userId() == null) await waitForSession();
+  final id = userId();
+  if (id != null && id.isNotEmpty) return {'user_id': id};
+  return {'temporary_user_id': await temporaryId()};
 }

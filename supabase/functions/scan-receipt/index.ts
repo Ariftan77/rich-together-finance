@@ -18,6 +18,8 @@
 //   SCAN_GLOBAL_MONTHLY_CAP  — max successful scans per UTC+7 month, all users
 //
 // Optional secrets:
+//   AI_REASONING_EFFORT      — openrouter only: none (default) | low | medium | high,
+//                              or omit for models without reasoning support
 //   SCAN_GLOBAL_DAILY_CAP    — max successful scans per UTC+7 day, all users;
 //                              unset/blank/invalid = no daily cap
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — injected by the Supabase runtime

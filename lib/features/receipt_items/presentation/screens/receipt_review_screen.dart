@@ -80,11 +80,16 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
 
   Future<void> _pickDate(DateTime current) async {
     final isLight = AppThemeProvider.isLightMode(context);
+    final firstDate = DateTime(2000);
+    final lastDate = DateTime.now().add(const Duration(days: 1));
     final picked = await showDatePicker(
       context: context,
-      initialDate: current,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      // A misread date outside the range would stop the picker from opening.
+      initialDate: current.isBefore(firstDate) || current.isAfter(lastDate)
+          ? DateTime.now()
+          : current,
+      firstDate: firstDate,
+      lastDate: lastDate,
       builder: (context, child) => Theme(
         data: isLight
             ? ThemeData.light().copyWith(
@@ -118,6 +123,67 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
         ),
       );
     }
+  }
+
+  /// The scan is already spent, so leaving without saving needs a yes.
+  Future<void> _confirmDiscard() async {
+    final trans = ref.read(translationsProvider);
+    final navigator = Navigator.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final secondary = AppColors.adaptiveText(
+          ctx,
+          darkText: AppColors.textSecondary,
+          lightText: AppColors.textSecondaryLight,
+        );
+        return AlertDialog(
+          backgroundColor: AppColors.themed3(
+            ctx,
+            defaultTheme: AppColors.bgDarkEnd,
+            dark: AppColors.surfaceDark,
+            light: AppColors.surfaceLight,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Text(
+            trans.reviewDiscardTitle,
+            style: TextStyle(color: AppColors.adaptiveText(ctx)),
+          ),
+          content: Text(
+            trans.reviewDiscardBody,
+            style: TextStyle(color: secondary),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('receipt-discard-keep'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(
+                trans.reviewDiscardKeep,
+                style: TextStyle(color: secondary),
+              ),
+            ),
+            TextButton(
+              key: const Key('receipt-discard-confirm'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                trans.reviewDiscardConfirm,
+                style: TextStyle(
+                  color: AppColors.themed3(
+                    ctx,
+                    defaultTheme: AppColors.error,
+                    dark: AppColors.error,
+                    light: AppColors.errorLight,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (discard == true && mounted) navigator.pop();
   }
 
   Future<void> _editTitle(String current) async {
@@ -258,199 +324,199 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
       light: AppColors.warningLight,
     );
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: AppColors.backgroundGradient(context),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.arrow_back, color: text),
-                      onPressed: _saving ? null : () => Navigator.pop(context),
-                    ),
-                    Expanded(
-                      child: Text(
-                        trans.reviewTitle,
-                        style: TextStyle(
-                          color: text,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_saving) _confirmDiscard();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Container(
+          decoration: BoxDecoration(
+            gradient: AppColors.backgroundGradient(context),
+          ),
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: Icon(Icons.arrow_back, color: text),
+                        onPressed: _saving ? null : _confirmDiscard,
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: Text(
+                          trans.reviewTitle,
+                          style: TextStyle(
+                            color: text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  children: [
-                    GlassCard(
-                      padding: const EdgeInsets.all(12),
-                      borderRadius: 20,
-                      child: Row(
-                        children: [
-                          if (state.photo != null) ...[
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.memory(
-                                state.photo!,
-                                width: 56,
-                                height: 56,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Icon(
-                                  Icons.receipt_long,
-                                  size: 40,
-                                  color: secondary,
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    children: [
+                      GlassCard(
+                        padding: const EdgeInsets.all(12),
+                        borderRadius: 20,
+                        child: Row(
+                          children: [
+                            if (state.photo != null) ...[
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.memory(
+                                  state.photo!,
+                                  width: 56,
+                                  height: 56,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Icon(
+                                    Icons.receipt_long,
+                                    size: 40,
+                                    color: secondary,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                          ] else ...[
-                            Icon(
-                              Icons.receipt_long,
-                              size: 32,
-                              color: secondary,
-                            ),
-                            const SizedBox(width: 12),
-                          ],
-                          Expanded(
-                            child: Text(
-                              draft.storeName ?? draft.title,
-                              style: TextStyle(
-                                color: text,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
+                              const SizedBox(width: 12),
+                            ] else ...[
+                              Icon(
+                                Icons.receipt_long,
+                                size: 32,
+                                color: secondary,
                               ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              const SizedBox(width: 12),
+                            ],
+                            Expanded(
+                              child: Text(
+                                draft.storeName ?? draft.title,
+                                style: TextStyle(
+                                  color: text,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    GlassCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 4,
-                      ),
-                      borderRadius: 20,
-                      child: Column(
-                        children: [
-                          _FieldRow(
-                            key: const Key('receipt-date'),
-                            label: trans.reviewDate,
-                            value: DateFormat.yMMMd(locale).format(draft.date),
-                            onTap: () => _pickDate(draft.date),
-                          ),
-                          _FieldRow(
-                            key: const Key('receipt-title'),
-                            label: trans.reviewTitleField,
-                            value: draft.title,
-                            onTap: () => _editTitle(draft.title),
-                          ),
-                          _FieldRow(
-                            key: const Key('receipt-category'),
-                            label: trans.reviewCategory,
-                            requiredKey: const Key('receipt-category-required'),
-                            value:
-                                draft.newCategoryName ??
-                                category?.name ??
-                                trans.reviewChooseCategory,
-                            muted:
-                                draft.newCategoryName == null &&
-                                category == null,
-                            chip: draft.newCategoryName != null
-                                ? NewChip(
-                                    key: const Key('receipt-category-new'),
-                                    label: trans.reviewNewChip,
-                                  )
-                                : null,
-                            onTap: () =>
-                                _pickCategory(categories, draft.categoryId),
-                          ),
-                          _FieldRow(
-                            key: const Key('receipt-wallet'),
-                            label: trans.reviewWallet,
-                            value: wallet?.name ?? trans.reviewChooseWallet,
-                            muted: wallet == null,
-                            icon: Icons.expand_more,
-                            onTap: wallets.isEmpty
-                                ? null
-                                : () => _pickWallet(wallets, state.accountId),
-                          ),
-                          if (wallets.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    trans.reviewNoWalletForCurrency(
-                                      draft.currency.code,
-                                    ),
+                      const SizedBox(height: 12),
+                      GlassCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        borderRadius: 20,
+                        child: Column(
+                          children: [
+                            _FieldRow(
+                              key: const Key('receipt-date'),
+                              label: trans.reviewDate,
+                              value: DateFormat.yMMMd(locale).format(draft.date),
+                              onTap: () => _pickDate(draft.date),
+                            ),
+                            if (isUnusualReceiptDate(draft.date, DateTime.now()))
+                              Padding(
+                                key: const Key('receipt-date-unusual'),
+                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    trans.reviewDateUnusual,
                                     style: TextStyle(
                                       color: warning,
                                       fontSize: 13,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
-                                  GlassButton(
-                                    key: const Key('receipt-create-wallet'),
-                                    text: trans.reviewCreateWallet,
-                                    icon: Icons.add,
-                                    size: GlassButtonSize.small,
-                                    isPrimary: false,
-                                    onPressed: () =>
-                                        _createWallet(draft.currency),
-                                  ),
-                                ],
+                                ),
                               ),
+                            _FieldRow(
+                              key: const Key('receipt-title'),
+                              label: trans.reviewTitleField,
+                              value: draft.title,
+                              onTap: () => _editTitle(draft.title),
                             ),
-                          _FieldRow(
-                            key: const Key('receipt-total'),
-                            label: trans.reviewTotal,
-                            value: _money(draft.total, draft.currency),
-                            onTap: () =>
-                                _editTotal(draft.total, draft.currency),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 8),
-                      child: Text(
-                        trans.reviewCurrency.toUpperCase(),
-                        style: TextStyle(
-                          color: secondary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.2,
+                            _FieldRow(
+                              key: const Key('receipt-category'),
+                              label: trans.reviewCategory,
+                              requiredKey: const Key('receipt-category-required'),
+                              value:
+                                  draft.newCategoryName ??
+                                  category?.name ??
+                                  trans.reviewChooseCategory,
+                              muted:
+                                  draft.newCategoryName == null &&
+                                  category == null,
+                              chip: draft.newCategoryName != null
+                                  ? NewChip(
+                                      key: const Key('receipt-category-new'),
+                                      label: trans.reviewNewChip,
+                                    )
+                                  : null,
+                              onTap: () =>
+                                  _pickCategory(categories, draft.categoryId),
+                            ),
+                            _FieldRow(
+                              key: const Key('receipt-wallet'),
+                              label: trans.reviewWallet,
+                              value: wallet?.name ?? trans.reviewChooseWallet,
+                              muted: wallet == null,
+                              icon: Icons.expand_more,
+                              onTap: wallets.isEmpty
+                                  ? null
+                                  : () => _pickWallet(wallets, state.accountId),
+                            ),
+                            if (wallets.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      trans.reviewNoWalletForCurrency(
+                                        draft.currency.code,
+                                      ),
+                                      style: TextStyle(
+                                        color: warning,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    GlassButton(
+                                      key: const Key('receipt-create-wallet'),
+                                      text: trans.reviewCreateWallet,
+                                      icon: Icons.add,
+                                      size: GlassButtonSize.small,
+                                      isPrimary: false,
+                                      onPressed: () =>
+                                          _createWallet(draft.currency),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            _FieldRow(
+                              key: const Key('receipt-total'),
+                              label: trans.reviewTotal,
+                              value: _money(draft.total, draft.currency),
+                              onTap: () =>
+                                  _editTotal(draft.total, draft.currency),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    CurrencyPickerField(
-                      value: draft.currency,
-                      onChanged: _ctrl.setCurrency,
-                    ),
-                    const SizedBox(height: 16),
-                    if (draft.items.isNotEmpty) ...[
+                      const SizedBox(height: 12),
                       Padding(
                         padding: const EdgeInsets.only(left: 4, bottom: 8),
                         child: Text(
-                          trans
-                              .reviewItemsHeader(draft.items.length)
-                              .toUpperCase(),
+                          trans.reviewCurrency.toUpperCase(),
                           style: TextStyle(
                             color: secondary,
                             fontSize: 11,
@@ -459,74 +525,95 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
                           ),
                         ),
                       ),
-                      GlassCard(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-                        borderRadius: 20,
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < draft.items.length; i++)
-                              ReviewItemTile(
-                                key: ObjectKey(draft.items[i]),
-                                index: i,
-                                item: draft.items[i],
-                                currency: draft.currency,
-                                showDecimal: ref.watch(showDecimalProvider),
-                                onChanged: (item) => _ctrl.updateItem(i, item),
-                                onRemove: () => _ctrl.removeItem(i),
-                              ),
-                          ],
-                        ),
+                      CurrencyPickerField(
+                        value: draft.currency,
+                        onChanged: _ctrl.setCurrency,
                       ),
-                    ],
-                  ],
-                ),
-              ),
-              if (totalMismatch(draft))
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Container(
-                    key: const Key('receipt-mismatch'),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: warning.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: warning.withValues(alpha: 0.5)),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.warning_amber_rounded, color: warning, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
+                      const SizedBox(height: 16),
+                      if (draft.items.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4, bottom: 8),
                           child: Text(
-                            trans.reviewMismatch(
-                              _money(itemsSum(draft), draft.currency),
-                              _money(draft.total, draft.currency),
+                            trans
+                                .reviewItemsHeader(draft.items.length)
+                                .toUpperCase(),
+                            style: TextStyle(
+                              color: secondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 1.2,
                             ),
-                            style: TextStyle(color: text, fontSize: 13),
+                          ),
+                        ),
+                        GlassCard(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+                          borderRadius: 20,
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < draft.items.length; i++)
+                                ReviewItemTile(
+                                  key: ObjectKey(draft.items[i]),
+                                  index: i,
+                                  item: draft.items[i],
+                                  currency: draft.currency,
+                                  showDecimal: ref.watch(showDecimalProvider),
+                                  onChanged: (item) => _ctrl.updateItem(i, item),
+                                  onRemove: () => _ctrl.removeItem(i),
+                                ),
+                            ],
                           ),
                         ),
                       ],
+                    ],
+                  ),
+                ),
+                if (totalMismatch(draft))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Container(
+                      key: const Key('receipt-mismatch'),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: warning.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: warning.withValues(alpha: 0.5)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.warning_amber_rounded, color: warning, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              trans.reviewMismatch(
+                                _money(itemsSum(draft), draft.currency),
+                                _money(draft.total, draft.currency),
+                              ),
+                              style: TextStyle(color: text, fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: IgnorePointer(
+                    key: const Key('receipt-save'),
+                    ignoring: !enabled,
+                    child: Opacity(
+                      opacity: enabled || _saving ? 1 : 0.4,
+                      child: GlassButton(
+                        text: trans.reviewSave,
+                        isFullWidth: true,
+                        isLoading: _saving,
+                        onPressed: _save,
+                      ),
                     ),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: IgnorePointer(
-                  key: const Key('receipt-save'),
-                  ignoring: !enabled,
-                  child: Opacity(
-                    opacity: enabled || _saving ? 1 : 0.4,
-                    child: GlassButton(
-                      text: trans.reviewSave,
-                      isFullWidth: true,
-                      isLoading: _saving,
-                      onPressed: _save,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -113,6 +113,7 @@ void main() {
   // What the fake premium gate does: true = user buys premium.
   late bool gateBuys;
   late Future<Uint8List> Function(XFile) prepare;
+  XFile? lostPhoto;
   final trans = AppTranslationsEn();
 
   // Never opened: the fake DAOs override every query the screens make.
@@ -129,6 +130,7 @@ void main() {
     gateCalls = 0;
     gateBuys = false;
     prepare = (_) async => _jpeg;
+    lostPhoto = null;
   });
   tearDown(() => db.close());
 
@@ -169,6 +171,7 @@ void main() {
             (_) async => XFile('receipt.jpg'),
           ),
           receiptImagePreparerProvider.overrideWithValue((f) => prepare(f)),
+          receiptLostPhotoProvider.overrideWithValue(() async => lostPhoto),
           premiumStatusProvider.overrideWith((ref) => premium),
           receiptScanFlagProvider.overrideWith((ref) => flagOn),
           scanPremiumGateProvider.overrideWithValue((context, ref) async {
@@ -424,6 +427,63 @@ void main() {
 
     expect(callCount('scan'), 0);
     expect(find.byKey(const Key('scan-gallery')), findsOneWidget);
+  });
+
+  group('photo lost when Android closed the app', () {
+    testWidgets('is offered again and scanned only when tapped', (tester) async {
+      SharedPreferences.setMockInitialValues({_consentKey: _label});
+      lostPhoto = XFile('lost.jpg');
+      final prepared = <String>[];
+      prepare = (f) async {
+        prepared.add(f.path);
+        return _jpeg;
+      };
+      await pump(tester);
+      expect(callCount('scan'), 0);
+
+      await tester.tap(find.byKey(const Key('scan-last-photo')));
+      await tester.pumpAndSettle();
+
+      expect(prepared, ['lost.jpg']);
+      expect(callCount('scan'), 1);
+      expect(find.text(trans.reviewTitle), findsOneWidget);
+    });
+
+    testWidgets('no button when there is none', (tester) async {
+      SharedPreferences.setMockInitialValues({_consentKey: _label});
+      await pump(tester);
+      expect(find.byKey(const Key('scan-last-photo')), findsNothing);
+    });
+  });
+
+  group('leaving the review', () {
+    Future<void> openReview(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({_consentKey: _label});
+      await pump(tester);
+      await tester.tap(find.byKey(const Key('scan-gallery')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('system back asks first; keep editing stays', (tester) async {
+      await openReview(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(trans.reviewDiscardTitle), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('receipt-discard-keep')));
+      await tester.pumpAndSettle();
+      expect(find.text(trans.reviewTitle), findsOneWidget);
+    });
+
+    testWidgets('discard returns to the scan screen', (tester) async {
+      await openReview(tester);
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('receipt-discard-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text(trans.reviewTitle), findsNothing);
+      expect(find.byKey(const Key('scan-gallery')), findsOneWidget);
+    });
   });
 
   group('entry button', () {

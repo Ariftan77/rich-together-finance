@@ -44,6 +44,7 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
   int? _scansLeft;
   bool _savePhoto = true;
   Uint8List? _photo;
+  XFile? _lostPhoto;
 
   /// Bumped on cancel so a late response from an abandoned scan is ignored.
   int _generation = 0;
@@ -98,8 +99,16 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
       await consent.accept(status.providerLabel);
     }
     final savePhoto = await consent.savePhotoDefault();
+    XFile? lostPhoto;
+    try {
+      lostPhoto = await ref.read(receiptLostPhotoProvider)();
+    } catch (_) {
+      // Recovery is a bonus; the user can always take a new photo.
+    }
     if (!mounted) return;
     setState(() {
+      // The plugin hands a lost photo over only once, so keep an earlier one.
+      _lostPhoto = lostPhoto ?? _lostPhoto;
       _scansLeft = status.scansLeft;
       _savePhoto = savePhoto;
       _phase = _Phase.ready;
@@ -149,8 +158,6 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
   }
 
   Future<void> _pick(ImageSource source) async {
-    // Cancel during compression must stop the scan too.
-    final generation = _generation;
     final XFile? file;
     try {
       file = await ref.read(receiptImagePickerProvider)(source);
@@ -159,7 +166,16 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
       return;
     }
     if (file == null || !mounted) return; // user cancelled the picker
-    setState(() => _phase = _Phase.scanning);
+    await _prepareAndScan(file);
+  }
+
+  Future<void> _prepareAndScan(XFile file) async {
+    // Cancel during compression must stop the scan too.
+    final generation = _generation;
+    setState(() {
+      _lostPhoto = null;
+      _phase = _Phase.scanning;
+    });
     final Uint8List photo;
     try {
       photo = await ref.read(receiptImagePreparerProvider)(file);
@@ -451,6 +467,16 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
           ),
         ),
         const SizedBox(height: 24),
+        if (_lostPhoto case final lost?) ...[
+          GlassButton(
+            key: const Key('scan-last-photo'),
+            text: trans.scanUseLastPhoto,
+            icon: Icons.restore,
+            isFullWidth: true,
+            onPressed: () => _prepareAndScan(lost),
+          ),
+          const SizedBox(height: 12),
+        ],
         GlassButton(
           key: const Key('scan-camera'),
           text: trans.scanCamera,

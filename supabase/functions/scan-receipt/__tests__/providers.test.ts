@@ -187,3 +187,47 @@ Deno.test('providerFromEnv still builds Gemini (unchanged)', () => {
   assertEquals(provider.name, 'gemini');
   assertEquals(label, 'Google Gemini');
 });
+
+// ---------------------------------------------------------------------------
+// Reasoning (thinking tokens eat the 30 s timeout and the output cap)
+// ---------------------------------------------------------------------------
+
+async function sentBody(extraEnv: Record<string, string>): Promise<Record<string, unknown>> {
+  let sent: Record<string, unknown> = {};
+  const fakeFetch = (_u: string | URL | Request, i?: RequestInit) => {
+    sent = JSON.parse(i!.body as string);
+    return Promise.resolve(new Response(JSON.stringify({ choices: [] })));
+  };
+  const { provider } = providerFromEnv(
+    envOf({ AI_PROVIDER: 'openrouter', AI_MODEL: 'm', OPENROUTER_API_KEY: 'K', ...extraEnv }),
+    fakeFetch,
+  );
+  await provider.extract({ imageB64: 'x', prompt: 'p', schema: {} });
+  return sent;
+}
+
+Deno.test('OpenRouter reasoning is off by default', async () => {
+  assertEquals((await sentBody({})).reasoning, { effort: 'none' });
+});
+
+Deno.test('AI_REASONING_EFFORT sets the effort', async () => {
+  assertEquals((await sentBody({ AI_REASONING_EFFORT: 'low' })).reasoning, { effort: 'low' });
+});
+
+Deno.test('AI_REASONING_EFFORT=omit leaves the field out for models without reasoning', async () => {
+  assert(!('reasoning' in (await sentBody({ AI_REASONING_EFFORT: 'omit' }))));
+});
+
+Deno.test('an unknown AI_REASONING_EFFORT refuses to start', () => {
+  assertThrows(
+    () =>
+      providerFromEnv(envOf({
+        AI_PROVIDER: 'openrouter',
+        AI_MODEL: 'm',
+        OPENROUTER_API_KEY: 'K',
+        AI_REASONING_EFFORT: 'lots',
+      })),
+    Error,
+    'AI_REASONING_EFFORT',
+  );
+});

@@ -238,6 +238,41 @@ void main() {
     });
   });
 
+  group('unit price is what was paid', () {
+    DraftItem one(Object qty, Object unit, Object line) => _parse(_json(items: [
+          {'raw_text': 'A', 'name': 'A', 'quantity': qty, 'unit_price': unit, 'line_total': line},
+        ]))!.items.single;
+
+    test('a discount folded into the line total lowers the unit price', () {
+      final i = one(2, 18500, 33000);
+      expect(i.unitPrice, 16500);
+      expect(i.lineTotal, 33000);
+    });
+
+    test('a printed price is kept when the line total is only rounded', () {
+      expect(one(0.535, 18990, 10160).unitPrice, 18990);
+    });
+
+    test('a free line has a unit price of zero', () {
+      expect(one(1, 5000, 0).unitPrice, 0);
+    });
+  });
+
+  group('isUnusualReceiptDate', () {
+    final today = DateTime(2026, 12, 22, 9);
+    for (final (date, unusual) in [
+      (DateTime(2026, 12, 22), false),
+      (DateTime(2026, 12, 23), false),
+      (DateTime(2026, 12, 24), true),
+      (DateTime(2062, 12, 15), true),
+      (DateTime(2025, 12, 22), false),
+      (DateTime(2025, 12, 21), true),
+      (DateTime(1926, 12, 15), true),
+    ]) {
+      test('$date -> $unusual', () => expect(isUnusualReceiptDate(date, today), unusual));
+    }
+  });
+
   group('applyAliases', () {
     test('alias overrides AI name', () {
       final d = _parse(_json())!;
@@ -271,6 +306,16 @@ void main() {
 
     test('totalMismatch false within Rp 1', () {
       expect(totalMismatch(draft(285000.5, [_item('A', 1, 285000, 285000)])), isFalse);
+    });
+
+    test('totalMismatch true for a 50 cent gap in SGD', () {
+      final d = draft(10.5, [_item('A', 1, 10, 10)]).copyWith(currency: Currency.sgd);
+      expect(totalMismatch(d), isTrue);
+    });
+
+    test('totalMismatch false for 5 cent cash rounding in SGD', () {
+      final d = draft(10.05, [_item('A', 1, 10, 10)]).copyWith(currency: Currency.sgd);
+      expect(totalMismatch(d), isFalse);
     });
 
     test('totalMismatch false with no items', () {
