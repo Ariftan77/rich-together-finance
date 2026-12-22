@@ -113,6 +113,17 @@ Currency _parseCurrency(Object? v, Currency fallback) {
   return fallback;
 }
 
+/// Price history tracks what was paid, so a discount already folded into
+/// [lineTotal] must lower the unit price too. The printed price is kept when
+/// the two differ only by rounding (weighed goods).
+double _paidUnitPrice(double? printed, double quantity, double lineTotal) {
+  if (printed != null &&
+      (quantity * printed - lineTotal).abs() <= lineTotal.abs() * 0.005) {
+    return printed;
+  }
+  return lineTotal / quantity;
+}
+
 DraftItem? _parseItem(Object? raw) {
   if (raw is! Map) return null;
   final qtyParsed = parseQuantity(raw['quantity']);
@@ -121,7 +132,7 @@ DraftItem? _parseItem(Object? raw) {
   var lineTotal = parseAmount(raw['line_total']);
   if (unitPrice == null && lineTotal == null) return null;
   lineTotal ??= quantity * unitPrice!;
-  unitPrice ??= lineTotal / quantity;
+  unitPrice = _paidUnitPrice(unitPrice, quantity, lineTotal);
 
   final rawText = _str(raw['raw_text']) ?? _str(raw['name']);
   final name = _str(raw['name']) ?? rawText;
@@ -189,4 +200,26 @@ ReceiptDraft applyAliases(ReceiptDraft d, Map<String, String> rawKeyToName) {
 
 double itemsSum(ReceiptDraft d) => d.items.fold<double>(0, (s, i) => s + i.lineTotal);
 
-bool totalMismatch(ReceiptDraft d) => d.items.isNotEmpty && (itemsSum(d) - d.total).abs() > 1.0;
+/// Rounding slack: 1 unit where cents aren't used in practice, otherwise
+/// 0.05 (5-cent cash rounding) plus a little for floating point.
+double _mismatchTolerance(Currency c) => switch (c) {
+  Currency.idr ||
+  Currency.jpy ||
+  Currency.krw ||
+  Currency.khr ||
+  Currency.vnd ||
+  Currency.huf => 1.0,
+  _ => 0.0501,
+};
+
+bool totalMismatch(ReceiptDraft d) =>
+    d.items.isNotEmpty &&
+    (itemsSum(d) - d.total).abs() > _mismatchTolerance(d.currency);
+
+/// Whether a receipt date is probably a misread and worth a second look.
+/// Tomorrow is allowed for time-zone differences; older than a year is not.
+bool isUnusualReceiptDate(DateTime date, DateTime today) {
+  final day = DateTime(date.year, date.month, date.day);
+  return day.isAfter(DateTime(today.year, today.month, today.day + 1)) ||
+      day.isBefore(DateTime(today.year - 1, today.month, today.day));
+}

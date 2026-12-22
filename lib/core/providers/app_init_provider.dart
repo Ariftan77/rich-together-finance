@@ -30,17 +30,18 @@ final appInitProvider = FutureProvider<void>((ref) async {
     debugPrint('⏱️   ├─ Notifications: ${notifMs}ms');
     debugPrint('⏱️   ├─ IAP: ${iapMs}ms');
     debugPrint('⏱️   └─ PremiumAuth: ${premMs}ms');
-    // Invalidate the cached premium status so any providers that read it
-    // before PremiumAuthService.init() completed now pick up the correct value
-    // loaded from SharedPreferences.
-    ref.invalidate(premiumStatusProvider);
-    ref.invalidate(iapEnabledProvider);
-    ref.invalidate(premiumEnabledProvider);
   } catch (e) {
     // A network failure in Phase 1 must not crash the provider — the app
     // can operate offline without RemoteConfig / Notifications / IAP.
     debugPrint('⚠️ [appInit] Phase 1 error (non-fatal): $e');
   }
+  // The first tab builds before Phase 1 finishes, so these may have cached
+  // values from before Remote Config / PremiumAuthService loaded. Runs even
+  // when one Phase 1 service failed: the others may still have new values.
+  ref.invalidate(premiumStatusProvider);
+  ref.invalidate(iapEnabledProvider);
+  ref.invalidate(premiumEnabledProvider);
+  ref.invalidate(receiptScanFlagProvider);
 
   // ── Phase 2: data layer (original logic, unchanged) ──────────────────────
   // Fetch real exchange rates (seeds local DB on first launch)

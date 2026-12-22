@@ -8,7 +8,6 @@ import 'package:rich_together/core/localization/translations_id.dart';
 import 'package:rich_together/core/models/enums.dart';
 import 'package:rich_together/core/providers/service_providers.dart';
 import 'package:rich_together/features/receipt_items/presentation/providers/item_providers.dart';
-import 'package:rich_together/features/receipt_items/presentation/providers/receipt_providers.dart';
 import 'package:rich_together/features/receipt_items/presentation/screens/item_detail_screen.dart';
 import 'package:rich_together/features/receipt_items/presentation/screens/items_screen.dart';
 

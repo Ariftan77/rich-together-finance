@@ -27,3 +27,9 @@ final iapEnabledProvider = Provider<bool>((ref) {
 final premiumEnabledProvider = Provider<bool>((ref) {
   return RemoteConfigService().premiumEnabled;
 });
+
+/// Remote Config kill switch `receipt_scan_enabled` (default false). The scan
+/// button shows whenever this is on; free users get the premium gate.
+final receiptScanFlagProvider = Provider<bool>(
+  (ref) => RemoteConfigService().receiptScanEnabled,
+);

@@ -36,6 +36,7 @@ class PremiumAuthService {
   /// Guards against duplicate restore attempts.
   /// Resets to false on failure so the next [triggerSessionRestore] call retries.
   bool _hasStartedRestore = false;
+  Future<void>? _restore;
 
   bool get isSignedIn => _activeProvider != AuthProvider.none;
   AuthProvider get activeProvider => _activeProvider;
@@ -114,10 +115,18 @@ class PremiumAuthService {
     if (_hasStartedRestore) return; // already running or done — no-op
     _hasStartedRestore = true;
     debugPrint('[PremiumAuth] triggerSessionRestore() — starting background restore');
-    _doRestoreAsync();
+    _restore = _doRestoreAsync();
   }
 
-  void _doRestoreAsync() async {
+  /// Starts the background restore if needed and completes when it has
+  /// finished, or after 10 s. Never throws; [userId] stays null if the user
+  /// isn't signed in or the restore failed.
+  Future<void> waitForSessionRestore() async {
+    triggerSessionRestore();
+    await _restore?.timeout(const Duration(seconds: 10), onTimeout: () {});
+  }
+
+  Future<void> _doRestoreAsync() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedProvider = prefs.getString(_kAuthProvider);

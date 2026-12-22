@@ -1024,6 +1024,7 @@ abstract class AppTranslations {
   String get scanSavePhotoHint;
   String get scanCamera;
   String get scanGallery;
+  String get scanUseLastPhoto;
   String get scanReading;
   String get scanRetry;
   String get scanEnterManually;
@@ -1039,6 +1040,7 @@ abstract class AppTranslations {
   String get scanErrorImage;
   String get reviewTitle;
   String get reviewDate;
+  String get reviewDateUnusual;
   String get reviewTitleField;
   String get reviewCategory;
   String get reviewChooseCategory;
@@ -1052,6 +1054,10 @@ abstract class AppTranslations {
   String reviewItemsHeader(int count);
   String reviewMismatch(String itemsTotal, String total);
   String get reviewSave;
+  String get reviewDiscardTitle;
+  String get reviewDiscardBody;
+  String get reviewDiscardKeep;
+  String get reviewDiscardConfirm;
   String get reviewSaved;
   String get reviewSaveFailed;
   String get reviewEditItem;

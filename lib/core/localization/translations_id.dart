@@ -1051,6 +1051,7 @@ class AppTranslationsId implements AppTranslations {
   @override String get scanSavePhotoHint => 'Simpan salinan di ponsel ini untuk dilihat nanti';
   @override String get scanCamera => 'Ambil foto';
   @override String get scanGallery => 'Pilih dari galeri';
+  @override String get scanUseLastPhoto => 'Pakai foto terakhir Anda';
   @override String get scanReading => 'Membaca struk Anda…';
   @override String get scanRetry => 'Coba lagi';
   @override String get scanEnterManually => 'Isi manual';
@@ -1066,6 +1067,7 @@ class AppTranslationsId implements AppTranslations {
   @override String get scanErrorImage => 'Foto ini tidak dapat dibuka. Coba foto lain.';
   @override String get reviewTitle => 'Periksa struk';
   @override String get reviewDate => 'Tanggal';
+  @override String get reviewDateUnusual => 'Tanggal ini tampak tidak wajar. Periksa sebelum menyimpan.';
   @override String get reviewTitleField => 'Judul';
   @override String get reviewCategory => 'Kategori';
   @override String get reviewChooseCategory => 'Pilih kategori';
@@ -1079,6 +1081,10 @@ class AppTranslationsId implements AppTranslations {
   @override String reviewItemsHeader(int count) => 'Barang ($count)';
   @override String reviewMismatch(String itemsTotal, String total) => 'Jumlah barang $itemsTotal, total struk $total. Periksa sebelum menyimpan.';
   @override String get reviewSave => 'Simpan transaksi';
+  @override String get reviewDiscardTitle => 'Buang struk ini?';
+  @override String get reviewDiscardBody => 'Pindaian ini sudah mengurangi jatah bulanan Anda. Jika keluar sekarang, tidak ada yang disimpan.';
+  @override String get reviewDiscardKeep => 'Lanjut mengedit';
+  @override String get reviewDiscardConfirm => 'Buang';
   @override String get reviewSaved => 'Struk tersimpan';
   @override String get reviewSaveFailed => 'Struk gagal disimpan. Tidak ada yang tersimpan, silakan coba lagi.';
   @override String get reviewEditItem => 'Ubah barang';

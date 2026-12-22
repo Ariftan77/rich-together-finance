@@ -242,6 +242,52 @@ void main() {
     );
   }
 
+  group('unusual date', () {
+    testWidgets('a far-future date shows a warning and the picker still opens', (tester) async {
+      await pump(tester, draft: _draft().copyWith(date: DateTime(2062, 12, 15)));
+      expect(find.byKey(const Key('receipt-date-unusual')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('receipt-date')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    });
+
+    testWidgets('a date from before 2000 still opens the picker', (tester) async {
+      await pump(tester, draft: _draft().copyWith(date: DateTime(1926, 12, 15)));
+      await tester.tap(find.byKey(const Key('receipt-date')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    });
+
+    testWidgets('today shows no warning', (tester) async {
+      await pump(tester, draft: _draft().copyWith(date: DateTime.now()));
+      expect(find.byKey(const Key('receipt-date-unusual')), findsNothing);
+    });
+  });
+
+  for (final trans in <AppTranslations>[AppTranslationsEn(), AppTranslationsId()]) {
+    for (final theme in AppThemeMode.values) {
+      testWidgets('date warning and discard dialog fit: ${trans.runtimeType} $theme', (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(
+          tester,
+          draft: _draft().copyWith(date: DateTime(2062, 12, 15)),
+          trans: trans,
+          theme: theme,
+        );
+        expect(find.text(trans.reviewDateUnusual), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.pumpAndSettle();
+        expect(find.text(trans.reviewDiscardTitle), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   group('edit item dialog', () {
     const weighed = DraftItem(
       rawText: 'TOMAT 0.535 KG',

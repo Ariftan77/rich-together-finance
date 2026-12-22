@@ -1049,6 +1049,7 @@ class AppTranslationsEn implements AppTranslations {
   @override String get scanSavePhotoHint => 'Keep a copy on this phone to view later';
   @override String get scanCamera => 'Take photo';
   @override String get scanGallery => 'Choose from gallery';
+  @override String get scanUseLastPhoto => 'Use the last photo you took';
   @override String get scanReading => 'Reading your receipt…';
   @override String get scanRetry => 'Try again';
   @override String get scanEnterManually => 'Enter manually';
@@ -1064,6 +1065,7 @@ class AppTranslationsEn implements AppTranslations {
   @override String get scanErrorImage => 'This photo couldn\'t be opened. Try another photo.';
   @override String get reviewTitle => 'Review receipt';
   @override String get reviewDate => 'Date';
+  @override String get reviewDateUnusual => 'This date looks unusual. Check it before saving.';
   @override String get reviewTitleField => 'Title';
   @override String get reviewCategory => 'Category';
   @override String get reviewChooseCategory => 'Choose category';
@@ -1077,6 +1079,10 @@ class AppTranslationsEn implements AppTranslations {
   @override String reviewItemsHeader(int count) => 'Items ($count)';
   @override String reviewMismatch(String itemsTotal, String total) => 'Items add up to $itemsTotal, receipt total is $total. Check before saving.';
   @override String get reviewSave => 'Save transaction';
+  @override String get reviewDiscardTitle => 'Discard this receipt?';
+  @override String get reviewDiscardBody => 'This scan already counts toward your monthly limit. If you leave now, nothing is saved.';
+  @override String get reviewDiscardKeep => 'Keep editing';
+  @override String get reviewDiscardConfirm => 'Discard';
   @override String get reviewSaved => 'Receipt saved';
   @override String get reviewSaveFailed => 'Couldn\'t save the receipt. Nothing was saved, please try again.';
   @override String get reviewEditItem => 'Edit item';
