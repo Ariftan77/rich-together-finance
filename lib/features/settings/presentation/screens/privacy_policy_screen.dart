@@ -51,6 +51,7 @@ class PrivacyPolicyScreen extends ConsumerWidget {
               const SizedBox(height: 24),
 
               _buildSection(trans.privacyDataCollectionTitle, trans.privacyDataCollectionContent, isLight),
+              _buildSection(trans.privacyAiScanTitle, trans.privacyAiScanContent, isLight),
               _buildSection(trans.privacyLocalStorageTitle, trans.privacyLocalStorageContent, isLight),
               _buildSection(trans.privacyEncryptionTitle, trans.privacyEncryptionContent, isLight),
               _buildSection(trans.privacyBackupTitle, trans.privacyBackupContent, isLight),

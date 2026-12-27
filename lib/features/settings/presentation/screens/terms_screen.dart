@@ -57,6 +57,7 @@ class TermsScreen extends ConsumerWidget {
               _buildSection(trans.termsLiabilityTitle, trans.termsLiabilityContent, isLight),
               _buildSection(trans.termsUpdatesTitle, trans.termsUpdatesContent, isLight),
               _buildSection(trans.termsSecurityTitle, trans.termsSecurityContent, isLight),
+              _buildSection(trans.termsAiScanTitle, trans.termsAiScanContent, isLight),
               _buildSection(trans.termsContactTitle, trans.termsContactContent, isLight),
             ],
           ),

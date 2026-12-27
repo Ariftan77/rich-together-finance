@@ -14,6 +14,8 @@ void main() {
       id.reviewNoWalletForCurrency('IDR'),
       id.itemsTypeLocked,
       id.itemsWalletCurrencyLocked('IDR'),
+      id.privacyAiScanContent,
+      id.termsAiScanContent,
     ];
     for (final s in strings) {
       expect(s.toLowerCase(), isNot(matches(RegExp(r'\bkamu\b'))), reason: s);

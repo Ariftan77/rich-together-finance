@@ -227,9 +227,11 @@ class AppTranslationsEn implements AppTranslations {
 
   // Privacy Policy
   @override String get privacyTitle => 'Privacy Policy';
-  @override String get privacyLastUpdated => 'Last updated: March 2026';
+  @override String get privacyLastUpdated => 'Last updated: December 2026';
   @override String get privacyDataCollectionTitle => 'Data Collection';
   @override String get privacyDataCollectionContent => 'Richer - Money Management is designed with your privacy in mind. All your financial data is stored locally on your device. We do not collect, transmit, or store any of your personal financial information on external servers.';
+  @override String get privacyAiScanTitle => 'AI Receipt Scanning';
+  @override String get privacyAiScanContent => 'The optional Scan Receipt feature uses a third-party AI service to read receipt photos (not stored on our servers), and can only be used after you accept its terms in the app.';
   @override String get privacyLocalStorageTitle => 'Local Storage';
   @override String get privacyLocalStorageContent => 'Your data is stored securely on your device using an SQLite database. The app operates fully offline, meaning your data never leaves your phone unless you explicitly choose to export a backup.';
   @override String get privacyEncryptionTitle => 'Data Security';
@@ -245,7 +247,7 @@ class AppTranslationsEn implements AppTranslations {
 
   // Terms of Service
   @override String get termsTitle => 'Terms of Service';
-  @override String get termsLastUpdated => 'Last updated: March 2026';
+  @override String get termsLastUpdated => 'Last updated: December 2026';
   @override String get termsAcceptanceTitle => '1. Acceptance of Terms';
   @override String get termsAcceptanceContent => 'By using Richer - Money Management, you agree to these Terms of Service. If you do not agree, please do not use this application.';
   @override String get termsUsageTitle => '2. Use of the App';
@@ -260,7 +262,9 @@ class AppTranslationsEn implements AppTranslations {
   @override String get termsUpdatesContent => 'We may update these terms from time to time. Continued use of the app constitutes acceptance of the updated terms.';
   @override String get termsSecurityTitle => '7. Data Security';
   @override String get termsSecurityContent => 'Your data is stored locally on your device in an encrypted SQLite database. You are responsible for the safekeeping of any exported backup files.';
-  @override String get termsContactTitle => '8. Contact';
+  @override String get termsAiScanTitle => '8. AI Receipt Scanning';
+  @override String get termsAiScanContent => 'The optional Scan Receipt feature uses AI to read receipt photos and can only be used after you accept its terms in the app.';
+  @override String get termsContactTitle => '9. Contact';
   @override String get termsContactContent => 'For questions about these Terms of Service, contact us at legal@richtogether.app';
 
   // Sync Screen

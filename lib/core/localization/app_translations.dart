@@ -214,6 +214,8 @@ abstract class AppTranslations {
   String get privacyLastUpdated;
   String get privacyDataCollectionTitle;
   String get privacyDataCollectionContent;
+  String get privacyAiScanTitle;
+  String get privacyAiScanContent;
   String get privacyLocalStorageTitle;
   String get privacyLocalStorageContent;
   String get privacyEncryptionTitle;
@@ -244,6 +246,8 @@ abstract class AppTranslations {
   String get termsUpdatesContent;
   String get termsSecurityTitle;
   String get termsSecurityContent;
+  String get termsAiScanTitle;
+  String get termsAiScanContent;
   String get termsContactTitle;
   String get termsContactContent;
 

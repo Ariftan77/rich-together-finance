@@ -228,9 +228,11 @@ class AppTranslationsId implements AppTranslations {
 
   // Privacy Policy
   @override String get privacyTitle => 'Kebijakan Privasi';
-  @override String get privacyLastUpdated => 'Terakhir diperbarui: Maret 2026';
+  @override String get privacyLastUpdated => 'Terakhir diperbarui: Desember 2026';
   @override String get privacyDataCollectionTitle => 'Pengumpulan Data';
   @override String get privacyDataCollectionContent => 'Richer - Money Management dirancang dengan mengutamakan privasi Anda. Semua data keuangan Anda disimpan secara lokal di perangkat Anda. Kami tidak mengumpulkan, mengirim, atau menyimpan informasi keuangan pribadi Anda di server eksternal.';
+  @override String get privacyAiScanTitle => 'Pindai Struk dengan AI';
+  @override String get privacyAiScanContent => 'Fitur opsional Pindai Struk menggunakan layanan AI pihak ketiga untuk membaca foto struk (tidak disimpan di server kami), dan hanya dapat digunakan setelah Anda menyetujui ketentuannya di dalam aplikasi.';
   @override String get privacyLocalStorageTitle => 'Penyimpanan Lokal';
   @override String get privacyLocalStorageContent => 'Data Anda disimpan dengan aman di perangkat menggunakan database SQLite. Aplikasi beroperasi sepenuhnya offline, artinya data Anda tidak pernah meninggalkan ponsel kecuali Anda secara eksplisit memilih untuk mengekspor cadangan.';
   @override String get privacyEncryptionTitle => 'Keamanan Data';
@@ -246,7 +248,7 @@ class AppTranslationsId implements AppTranslations {
 
   // Terms of Service
   @override String get termsTitle => 'Syarat Layanan';
-  @override String get termsLastUpdated => 'Terakhir diperbarui: Maret 2026';
+  @override String get termsLastUpdated => 'Terakhir diperbarui: Desember 2026';
   @override String get termsAcceptanceTitle => '1. Penerimaan Syarat';
   @override String get termsAcceptanceContent => 'Dengan menggunakan Richer - Money Management, Anda menyetujui Syarat Layanan ini. Jika Anda tidak setuju, mohon jangan gunakan aplikasi ini.';
   @override String get termsUsageTitle => '2. Penggunaan Aplikasi';
@@ -261,7 +263,9 @@ class AppTranslationsId implements AppTranslations {
   @override String get termsUpdatesContent => 'Kami dapat memperbarui syarat ini dari waktu ke waktu. Penggunaan berkelanjutan atas aplikasi merupakan penerimaan terhadap syarat yang diperbarui.';
   @override String get termsSecurityTitle => '7. Keamanan Data';
   @override String get termsSecurityContent => 'Data Anda disimpan secara lokal di perangkat ini dalam database SQLite yang dienkripsi. Anda bertanggung jawab dalam menjaga keamanan file backup yang diekspor.';
-  @override String get termsContactTitle => '8. Kontak';
+  @override String get termsAiScanTitle => '8. Pindai Struk dengan AI';
+  @override String get termsAiScanContent => 'Fitur opsional Pindai Struk menggunakan AI untuk membaca foto struk dan hanya dapat digunakan setelah Anda menyetujui ketentuannya di dalam aplikasi.';
+  @override String get termsContactTitle => '9. Kontak';
   @override String get termsContactContent => 'Untuk pertanyaan tentang Syarat Layanan ini, hubungi kami di legal@richtogether.app';
 
   // Sync Screen
