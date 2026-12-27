@@ -1,8 +1,11 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
+import '../../../../core/localization/app_translations.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/service_providers.dart';
 import '../../../../core/services/analytics_service.dart';
@@ -26,14 +29,30 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _cloudBackupEnabled = false;
   GoogleSignInAccount? _currentUser;
   int _lastBackupMs = 0;
+  ValueListenable<int>? _lastBackupListenable;
 
-  static const _cloudBackupEnabledKey = 'cloud_backup_enabled';
+  static const _cloudBackupEnabledKey = BackupService.cloudBackupEnabledKey;
 
   @override
   void initState() {
     super.initState();
+    _lastBackupListenable = ref.read(backupServiceProvider).lastBackupMsListenable
+      ..addListener(_onLastBackupMsChanged);
     _loadCloudBackupPreference();
     _checkSignIn();
+  }
+
+  @override
+  void dispose() {
+    _lastBackupListenable?.removeListener(_onLastBackupMsChanged);
+    super.dispose();
+  }
+
+  void _onLastBackupMsChanged() {
+    final updated = _lastBackupListenable?.value ?? 0;
+    if (mounted && updated > 0 && updated != _lastBackupMs) {
+      setState(() => _lastBackupMs = updated);
+    }
   }
 
   Future<void> _loadCloudBackupPreference() async {
@@ -41,7 +60,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (mounted) {
       setState(() {
         _cloudBackupEnabled = prefs.getBool(_cloudBackupEnabledKey) ?? false;
-        _lastBackupMs = prefs.getInt('last_drive_backup_ms') ?? 0;
+        _lastBackupMs = prefs.getInt(BackupService.lastDriveBackupMsKey) ?? 0;
       });
     }
   }
@@ -69,6 +88,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     await prefs.setBool(_cloudBackupEnabledKey, value);
     if (mounted) setState(() => _cloudBackupEnabled = value);
     AnalyticsService.logToggleDailyBackup(enabled: value);
+    if (value) {
+      final backupService = ref.read(backupServiceProvider);
+      backupService.resetAutoBackupCooldown();
+      unawaited(backupService.triggerAutoBackupIfDue());
+    }
   }
 
   Future<void> _checkSignIn() async {
@@ -172,8 +196,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (!await _guardCloudBackup()) return;
     setState(() => _isLoading = true);
     try {
-      final account = await ref.read(backupServiceProvider).signInWithGoogle();
-      setState(() => _currentUser = account);
+      final backupService = ref.read(backupServiceProvider);
+      final account = await backupService.signInWithGoogle();
+      if (mounted) setState(() => _currentUser = account);
+      if (account != null && _cloudBackupEnabled) {
+        unawaited(backupService.triggerAutoBackupIfDue());
+      }
     } catch (e) {
       if (mounted) {
         final trans = ref.read(translationsProvider);
@@ -201,8 +229,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     setState(() => _isLoading = true);
     try {
       await ref.read(backupServiceProvider).uploadToDrive();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('last_drive_backup_ms', DateTime.now().millisecondsSinceEpoch);
       await _loadCloudBackupPreference();
       if (!mounted) return;
       messenger.showSnackBar(
@@ -475,21 +501,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                                 children: [
                                   Icon(
                                     _lastBackupMs > 0 ? Icons.check_circle_outline : Icons.warning_amber_rounded,
-                                    color: _lastBackupMs > 0 ? AppColors.success : Colors.orange,
+                                    color: _lastBackupMs > 0
+                                        ? (isLight ? AppColors.successLight : AppColors.success)
+                                        : (isLight ? AppColors.warningLight : AppColors.warning),
                                     size: 16,
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      _lastBackupMs > 0
-                                          ? () {
-                                              final lastDate = DateTime.fromMillisecondsSinceEpoch(_lastBackupMs);
-                                              final diff = DateTime.now().difference(lastDate);
-                                              if (diff.inHours < 1) return 'Last backup: ${diff.inMinutes}m ago';
-                                              if (diff.inHours < 24) return 'Last backup: ${diff.inHours}h ago';
-                                              return 'Last backup: ${diff.inDays}d ago';
-                                            }()
-                                          : 'Never backed up',
+                                      _formatLastBackupStatus(trans),
+                                      key: const Key('backup-last-status-text'),
                                       style: TextStyle(
                                         color: isLight ? const Color(0xFF374151) : Colors.white70,
                                         fontSize: 12,
@@ -599,6 +620,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         ),
       ],
     );
+  }
+
+  String _formatLastBackupStatus(AppTranslations trans) {
+    if (_lastBackupMs <= 0) return trans.backupNeverBackedUp;
+    final lastDate = DateTime.fromMillisecondsSinceEpoch(_lastBackupMs);
+    final diff = ref.read(backupServiceProvider).now.difference(lastDate);
+    if (diff.inMinutes < 1) return trans.backupLastJustNow;
+    if (diff.inHours < 1) return trans.backupLastMinutesAgo(diff.inMinutes);
+    if (diff.inHours < 24) return trans.backupLastHoursAgo(diff.inHours);
+    return trans.backupLastDaysAgo(diff.inDays);
   }
 
   Widget _buildSectionHeader(String title) {

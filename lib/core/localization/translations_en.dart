@@ -614,6 +614,11 @@ class AppTranslationsEn implements AppTranslations {
   @override String get backupDailyAutoInfo => 'Connect your Google account to enable automatic daily backup. Your data will be backed up silently each time you open the app (once per day). Up to 14 backup files are kept.';
   @override String get backupCloudEnable => 'Enable Cloud Backup';
   @override String get backupCloudEnableSubtitle => 'Auto daily backup to Google Drive';
+  @override String get backupNeverBackedUp => 'Never backed up';
+  @override String get backupLastJustNow => 'Last backup: just now';
+  @override String backupLastMinutesAgo(int minutes) => 'Last backup: ${minutes}m ago';
+  @override String backupLastHoursAgo(int hours) => 'Last backup: ${hours}h ago';
+  @override String backupLastDaysAgo(int days) => 'Last backup: ${days}d ago';
 
   // Date Range Filter Modal
   @override String get filterByDateRange => 'Filter by Date Range';

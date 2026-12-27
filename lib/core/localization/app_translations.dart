@@ -595,6 +595,11 @@ abstract class AppTranslations {
   String get backupDailyAutoInfo;
   String get backupCloudEnable;
   String get backupCloudEnableSubtitle;
+  String get backupNeverBackedUp;
+  String get backupLastJustNow;
+  String backupLastMinutesAgo(int minutes);
+  String backupLastHoursAgo(int hours);
+  String backupLastDaysAgo(int days);
 
   // Date Range Filter Modal
   String get filterByDateRange;

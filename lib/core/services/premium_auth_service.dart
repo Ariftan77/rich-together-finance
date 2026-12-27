@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'apple_auth_service.dart';
+import 'google_sign_in_coordinator.dart';
 
 enum AuthProvider { google, apple, none }
 
@@ -24,7 +25,6 @@ class PremiumAuthService {
   static const _kAppleDisplayName = 'apple_display_name';
   static const _kTemporaryUserId = 'iap_temporary_user_id';
 
-  final _googleSignIn = GoogleSignIn();
   GoogleSignInAccount? _googleUser;
   AuthProvider _activeProvider = AuthProvider.none;
   String? _appleUserId;
@@ -126,13 +126,35 @@ class PremiumAuthService {
     await _restore?.timeout(const Duration(seconds: 10), onTimeout: () {});
   }
 
+  /// Waits for an already-started background session restore to finish (up to
+  /// 10 s) without starting a new restore if none was triggered.
+  Future<void> waitForPendingRestore() async {
+    await _restore?.timeout(const Duration(seconds: 10), onTimeout: () {});
+  }
+
+  @visibleForTesting
+  void resetForTesting() {
+    _googleUser = null;
+    _activeProvider = AuthProvider.none;
+    _appleUserId = null;
+    _appleEmail = null;
+    _appleDisplayName = null;
+    _premiumType = null;
+    _expiresAt = null;
+    _hasStartedRestore = false;
+    _restore = null;
+  }
+
   Future<void> _doRestoreAsync() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedProvider = prefs.getString(_kAuthProvider);
 
       if (savedProvider == 'google') {
-        _googleUser = await _googleSignIn.signInSilently();
+        _googleUser = await GoogleSignInCoordinator.instance.runExclusive(
+          const <String>[],
+          (client) => client.signInSilently(),
+        );
         if (_googleUser != null) _activeProvider = AuthProvider.google;
       } else if (savedProvider == 'apple') {
         _appleUserId = prefs.getString(_kAppleUserId);
@@ -181,7 +203,15 @@ class PremiumAuthService {
 
   Future<bool> signInWithGoogle() async {
     try {
-      _googleUser = await _googleSignIn.signIn();
+      _googleUser = await GoogleSignInCoordinator.instance.runExclusive(
+        const <String>[],
+        (client) async {
+          if (client.currentUser != null) {
+            await client.signOut();
+          }
+          return await client.signIn();
+        },
+      );
       if (_googleUser != null) {
         _activeProvider = AuthProvider.google;
         await _persistAuthProvider(AuthProvider.google);
@@ -226,7 +256,10 @@ class PremiumAuthService {
 
   Future<void> signOut() async {
     if (_activeProvider == AuthProvider.google) {
-      await _googleSignIn.signOut();
+      await GoogleSignInCoordinator.instance.runExclusive(
+        const <String>[],
+        (client) => client.signOut(),
+      );
       _googleUser = null;
     }
     // Apple has no signOut API — just clear local state

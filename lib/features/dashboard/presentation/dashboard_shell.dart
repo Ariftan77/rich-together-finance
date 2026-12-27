@@ -48,7 +48,7 @@ class DashboardShell extends ConsumerStatefulWidget {
 }
 
 class _DashboardShellState extends ConsumerState<DashboardShell>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   int _currentIndex = 0;
   late final AnimationController _tabAnimController;
   late final CurvedAnimation _tabCurvedAnimation;
@@ -73,6 +73,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     AnalyticsService.trackScreenView('Dashboard_Home');
     _tabAnimController = AnimationController(
       vsync: this,
@@ -116,8 +117,15 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
       );
     });
 
-    _triggerAutoBackup();
+    _scheduleAutoBackupAfterFrame();
     _initHomeWidgetListener();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_runAutoBackup());
+    }
   }
 
   void _initHomeWidgetListener() {
@@ -244,43 +252,22 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
     await prefs.setBool('fab_first_tapped', true);
   }
 
-  Future<void> _triggerAutoBackup() async {
+  void _scheduleAutoBackupAfterFrame() {
     // Fire-and-forget: run after first frame so no UI is blocked
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final prefs = await SharedPreferences.getInstance();
-      final cloudEnabled = prefs.getBool('cloud_backup_enabled') ?? false;
-      debugPrint('[AutoBackup] Gate 1 — cloud_backup_enabled: $cloudEnabled');
-      if (!cloudEnabled) return;
-
-      final lastBackupMs = prefs.getInt('last_drive_backup_ms') ?? 0;
-      final now = DateTime.now().millisecondsSinceEpoch;
-      const oneDayMs = 86400000;
-      final hoursSinceLast = (now - lastBackupMs) / 3600000;
-      debugPrint('[AutoBackup] Gate 2 — last_drive_backup_ms: $lastBackupMs, hours since last: ${hoursSinceLast.toStringAsFixed(1)}');
-      if (now - lastBackupMs < oneDayMs) {
-        debugPrint('[AutoBackup] Gate 2 BLOCKED — less than 24h since last backup');
-        return;
-      }
-
-      // Try silent sign-in first; only proceed if already connected
-      final backupService = ref.read(backupServiceProvider);
-      final account = await backupService.signInSilently();
-      debugPrint('[AutoBackup] Gate 3 — signInSilently result: ${account?.email ?? 'NULL'}');
-      if (account == null) return;
-
-      try {
-        debugPrint('[AutoBackup] Starting uploadToDrive...');
-        await backupService.uploadToDrive();
-        await prefs.setInt('last_drive_backup_ms', DateTime.now().millisecondsSinceEpoch);
-        debugPrint('[AutoBackup] SUCCESS — backup completed');
-      } catch (e) {
-        debugPrint('[AutoBackup] FAILED — $e');
-      }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_runAutoBackup());
     });
+  }
+
+  Future<void> _runAutoBackup() async {
+    if (!mounted) return;
+    await ref.read(backupServiceProvider).triggerAutoBackupIfDue();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _widgetClickSubscription?.cancel();
     _tabCurvedAnimation.dispose();
     _tabAnimController.dispose();

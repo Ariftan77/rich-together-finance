@@ -616,6 +616,11 @@ class AppTranslationsId implements AppTranslations {
   @override String get backupDailyAutoInfo => 'Hubungkan akun Google Anda untuk mengaktifkan cadangan otomatis harian. Data Anda akan dicadangkan secara otomatis setiap kali Anda membuka aplikasi (sekali per hari). Hingga 14 file cadangan akan disimpan.';
   @override String get backupCloudEnable => 'Aktifkan Backup Cloud';
   @override String get backupCloudEnableSubtitle => 'Backup harian otomatis ke Google Drive';
+  @override String get backupNeverBackedUp => 'Belum pernah dicadangkan';
+  @override String get backupLastJustNow => 'Cadangan terakhir: baru saja';
+  @override String backupLastMinutesAgo(int minutes) => 'Cadangan terakhir: $minutes menit lalu';
+  @override String backupLastHoursAgo(int hours) => 'Cadangan terakhir: $hours jam lalu';
+  @override String backupLastDaysAgo(int days) => 'Cadangan terakhir: $days hari lalu';
 
   // Date Range Filter Modal
   @override String get filterByDateRange => 'Filter berdasarkan tanggal';
