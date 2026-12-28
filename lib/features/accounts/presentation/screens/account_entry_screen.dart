@@ -473,16 +473,152 @@ class _AccountEntryScreenState extends ConsumerState<AccountEntryScreen> {
                             const SizedBox(height: 16),
                             
                             // Balance Display
-                            Center(
-                              child: Text(
-                                '${widget.account!.currency.code} ${Formatters.formatCurrency(currentBalance, currency: widget.account!.currency, showDecimal: showDecimal)}',
-                                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                                  color: AppColors.primaryGold,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 25.6,
-                                ),
-                              ),
-                            ),
+                            Builder(builder: (context) {
+                              final cycleSummary = (widget.account!.type.isCreditCard &&
+                                      widget.account!.billingCycleDay != null)
+                                  ? ref
+                                      .watch(creditCardCycleSummaryProvider(widget.account!))
+                                      .valueOrNull
+                                  : null;
+
+                              if (cycleSummary == null) {
+                                return Center(
+                                  child: Text(
+                                    '${widget.account!.currency.code} ${Formatters.formatCurrency(currentBalance, currency: widget.account!.currency, showDecimal: showDecimal)}',
+                                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                                      color: AppColors.primaryGold,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 25.6,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final subtextColor = isDarkMode
+                                  ? AppColors.textSecondary
+                                  : AppColors.textSecondaryLight;
+                              final errorColor =
+                                  isDarkMode ? AppColors.error : AppColors.errorLight;
+                              final successColor = isDarkMode
+                                  ? const Color(0xFF34D399)
+                                  : AppColors.successLight;
+                              final openColor = cycleSummary.openBalance < 0
+                                  ? errorColor
+                                  : cycleSummary.openBalance > 0.005
+                                      ? successColor
+                                      : AppColors.primaryGold;
+
+                              final code = widget.account!.currency.code;
+                              String fmt(double v) =>
+                                  '$code ${Formatters.formatCurrency(v, currency: widget.account!.currency, showDecimal: showDecimal)}';
+
+                              return Column(
+                                children: [
+                                  Center(
+                                    child: Text(
+                                      fmt(cycleSummary.openBalance),
+                                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                                        color: openColor,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 25.6,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Center(
+                                    child: Text(
+                                      'Current · ${cycleSummary.dates.openRangeLabel}',
+                                      style: TextStyle(
+                                        color: subtextColor,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Wrap(
+                                          spacing: 6,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          children: [
+                                            Text(
+                                              'Prev · ${cycleSummary.dates.prevRangeLabel}',
+                                              style: TextStyle(
+                                                color: subtextColor,
+                                                fontSize: 12.5,
+                                              ),
+                                            ),
+                                            if (cycleSummary.hasPrevRemaining &&
+                                                cycleSummary.dates.prevDueLabel != null)
+                                              Text(
+                                                cycleSummary.dates.prevDueLabel!,
+                                                style: TextStyle(
+                                                  color: AppColors.primaryGold,
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (cycleSummary.hasPrevRemaining)
+                                        Text(
+                                          fmt(-cycleSummary.prevRemaining),
+                                          style: TextStyle(
+                                            color: errorColor,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        )
+                                      else if (cycleSummary.isPrevPaid)
+                                        Text(
+                                          'Paid',
+                                          style: TextStyle(
+                                            color: successColor,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        )
+                                      else
+                                        Text(
+                                          'No bill',
+                                          style: TextStyle(
+                                            color: subtextColor,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          'Full balance',
+                                          style: TextStyle(
+                                            color: subtextColor,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        fmt(currentBalance),
+                                        style: TextStyle(
+                                          color: isDarkMode
+                                              ? AppColors.textPrimary
+                                              : AppColors.textPrimaryLight,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              );
+                            }),
                             
                             const SizedBox(height: 24),
                             const Divider(color: AppColors.glassBorder),

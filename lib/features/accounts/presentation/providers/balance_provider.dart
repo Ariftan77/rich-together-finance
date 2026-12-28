@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/database/database.dart';
+import '../../../../core/models/enums.dart';
 import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/profile_provider.dart';
+import '../utils/credit_card_cycle.dart';
 
 // ---------------------------------------------------------------------------
 // Internal streaming provider
@@ -93,4 +96,45 @@ final accountBalanceStreamProvider = _accountBalanceStreamProvider;
 /// iterating all transactions in Dart.
 final accountBalanceProvider = Provider.autoDispose<Map<int, double>>((ref) {
   return ref.watch(_accountBalanceStreamProvider).valueOrNull ?? {};
+});
+
+// ---------------------------------------------------------------------------
+// Credit card billing cycle provider
+// ---------------------------------------------------------------------------
+
+/// Reactive billing-cycle summary for a credit card account with a configured
+/// [Account.billingCycleDay]. Returns `null` for non-credit-card accounts or
+/// cards without a billing cycle day.
+final creditCardCycleSummaryProvider = StreamProvider.autoDispose
+    .family<CreditCardCycleSummary?, Account>((ref, account) {
+  final cycleDay = account.billingCycleDay;
+  if (!account.type.isCreditCard || cycleDay == null) {
+    return Stream.value(null);
+  }
+
+  final profileId = ref.watch(activeProfileIdProvider);
+  if (profileId == null) {
+    return Stream.value(null);
+  }
+
+  final transactionDao = ref.watch(transactionDaoProvider);
+  final dates = CreditCardCycleDates.forAccount(
+    billingCycleDay: cycleDay,
+    paymentDueDay: account.paymentDueDay,
+  );
+
+  return transactionDao
+      .watchAccountTransactionsForCycle(
+        profileId,
+        account.id,
+        dates.prevStart,
+        dates.nextStart,
+      )
+      .map(
+        (txs) => CreditCardCycleSummary.fromTransactions(
+          dates: dates,
+          accountId: account.id,
+          transactions: txs,
+        ),
+      );
 });

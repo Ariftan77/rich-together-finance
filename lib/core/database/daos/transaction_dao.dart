@@ -582,6 +582,24 @@ class TransactionDao extends DatabaseAccessor<AppDatabase> with _$TransactionDao
     });
   }
 
+  /// Watches non-deleted transactions touching [accountId] (as source or transfer destination)
+  /// within `[from, untilExclusive)`. Used for credit card billing cycle calculations.
+  Stream<List<Transaction>> watchAccountTransactionsForCycle(
+    int profileId,
+    int accountId,
+    DateTime from,
+    DateTime untilExclusive,
+  ) {
+    return (select(transactions)
+          ..where((t) =>
+              t.profileId.equals(profileId) &
+              t.deletedAt.isNull() &
+              (t.accountId.equals(accountId) | t.toAccountId.equals(accountId)) &
+              t.date.isBiggerOrEqualValue(from) &
+              t.date.isSmallerThanValue(untilExclusive)))
+        .watch();
+  }
+
   /// One-shot (non-streaming) version of [watchAllAccountBalanceDeltas].
   /// Use this when you need a single fetch rather than a reactive stream.
   Future<Map<int, double>> getAllAccountBalanceDeltas(int profileId) async {
