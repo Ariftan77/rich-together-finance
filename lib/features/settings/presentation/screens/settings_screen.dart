@@ -1319,33 +1319,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final isSheetLight = sheetThemeMode == AppThemeMode.light ||
             (sheetThemeMode == AppThemeMode.system &&
                 MediaQuery.platformBrightnessOf(context) == Brightness.light);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(
-                color: isSheetLight ? const Color(0xFFCBD5E1) : Colors.white24,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            ...AppThemeMode.values.map((mode) => ListTile(
-              leading: Icon(mode.icon, color: AppColors.primaryGold),
-              title: Text(
-                mode.label,
-                style: TextStyle(
-                  color: isSheetLight ? AppColors.textPrimaryLight : Colors.white,
+        return SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: isSheetLight ? const Color(0xFFCBD5E1) : Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              trailing: currentMode == mode.value
-                  ? const Icon(Icons.check, color: AppColors.primaryGold)
-                  : null,
-              onTap: () { Navigator.pop(context); _updateThemeMode(mode.value); },
-            )),
-            const SizedBox(height: 16),
-          ],
+              const SizedBox(height: 16),
+              ...AppThemeMode.values.map((mode) => ListTile(
+                leading: Icon(mode.icon, color: AppColors.primaryGold),
+                title: Text(
+                  mode.label,
+                  style: TextStyle(
+                    color: isSheetLight ? AppColors.textPrimaryLight : Colors.white,
+                  ),
+                ),
+                trailing: currentMode == mode.value
+                    ? const Icon(Icons.check, color: AppColors.primaryGold)
+                    : null,
+                onTap: () { Navigator.pop(context); _updateThemeMode(mode.value); },
+              )),
+              const SizedBox(height: 16),
+            ],
+          ),
         );
       },
     );
@@ -1446,53 +1449,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       builder: (context) {
         final currentLocale = ref.watch(localeProvider);
-        return Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                ref.watch(translationsProvider).settingsLanguage,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Text('🇺🇸', style: TextStyle(fontSize: 20)),
-                title: Text(
-                  'English',
-                  style: TextStyle(color: isLight ? AppColors.textPrimaryLight : Colors.white),
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ref.watch(translationsProvider).settingsLanguage,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-                trailing: currentLocale.languageCode == 'en'
-                    ? const Icon(Icons.check, color: AppColors.primaryGold)
-                    : null,
-                onTap: () async {
-                  final profileId = ref.read(activeProfileIdProvider);
-                  if (profileId != null) {
-                    await ref.read(settingsDaoProvider).setLanguage(profileId, 'en');
-                  }
-                  if (context.mounted) Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                leading: const Text('🇮🇩', style: TextStyle(fontSize: 20)),
-                title: Text(
-                  'Bahasa Indonesia',
-                  style: TextStyle(color: isLight ? AppColors.textPrimaryLight : Colors.white),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Text('🇺🇸', style: TextStyle(fontSize: 20)),
+                  title: Text(
+                    'English',
+                    style: TextStyle(color: isLight ? AppColors.textPrimaryLight : Colors.white),
+                  ),
+                  trailing: currentLocale.languageCode == 'en'
+                      ? const Icon(Icons.check, color: AppColors.primaryGold)
+                      : null,
+                  onTap: () async {
+                    final profileId = ref.read(activeProfileIdProvider);
+                    if (profileId != null) {
+                      await ref.read(settingsDaoProvider).setLanguage(profileId, 'en');
+                    }
+                    if (context.mounted) Navigator.pop(context);
+                  },
                 ),
-                trailing: currentLocale.languageCode == 'id'
-                    ? const Icon(Icons.check, color: AppColors.primaryGold)
-                    : null,
-                onTap: () async {
-                  final profileId = ref.read(activeProfileIdProvider);
-                  if (profileId != null) {
-                    await ref.read(settingsDaoProvider).setLanguage(profileId, 'id');
-                  }
-                  if (context.mounted) Navigator.pop(context);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
+                ListTile(
+                  leading: const Text('🇮🇩', style: TextStyle(fontSize: 20)),
+                  title: Text(
+                    'Bahasa Indonesia',
+                    style: TextStyle(color: isLight ? AppColors.textPrimaryLight : Colors.white),
+                  ),
+                  trailing: currentLocale.languageCode == 'id'
+                      ? const Icon(Icons.check, color: AppColors.primaryGold)
+                      : null,
+                  onTap: () async {
+                    final profileId = ref.read(activeProfileIdProvider);
+                    if (profileId != null) {
+                      await ref.read(settingsDaoProvider).setLanguage(profileId, 'id');
+                    }
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
           ),
         );
       },

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/services/backup_service.dart';
 import '../../../shared/widgets/glass_bottom_nav.dart';
+import '../../../shared/theme/app_page_transitions.dart';
 import '../../../shared/theme/colors.dart';
 import '../../accounts/presentation/screens/accounts_screen.dart';
 import '../../transactions/presentation/screens/transactions_history_screen.dart';
@@ -77,16 +79,16 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
     AnalyticsService.trackScreenView('Dashboard_Home');
     _tabAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 240),
     );
     _tabCurvedAnimation = CurvedAnimation(
       parent: _tabAnimController,
-      curve: Curves.easeOut,
+      curve: const Cubic(0.22, 1.0, 0.36, 1.0),
     );
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+    _fadeAnimation = Tween<double>(begin: 0.18, end: 1.0).animate(
       _tabCurvedAnimation,
     );
-    _slideAnimation = Tween<Offset>(begin: const Offset(0.05, 0), end: Offset.zero).animate(
+    _slideAnimation = Tween<Offset>(begin: const Offset(0.035, 0), end: Offset.zero).animate(
       _tabCurvedAnimation,
     );
     _tabAnimController.value = 1.0; // Start fully visible
@@ -158,7 +160,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
         ref.read(categoriesStreamProvider);
         Navigator.push(
           context,
-          MaterialPageRoute(
+          AppRoutes.modal(
             builder: (_) => const TransactionEntryScreen(
               transactionType: TransactionType.expense,
             ),
@@ -169,7 +171,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
         ref.read(categoriesStreamProvider);
         Navigator.push(
           context,
-          MaterialPageRoute(
+          AppRoutes.modal(
             builder: (_) => const TransactionEntryScreen(
               transactionType: TransactionType.income,
             ),
@@ -180,7 +182,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
         ref.read(categoriesStreamProvider);
         Navigator.push(
           context,
-          MaterialPageRoute(
+          AppRoutes.modal(
             builder: (_) => const TransactionEntryScreen(
               transactionType: TransactionType.transfer,
             ),
@@ -226,7 +228,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
     if (!mounted) return;
     await Navigator.push(
       context,
-      MaterialPageRoute(
+      AppRoutes.modal(
         builder: (context) => const BudgetEntryScreen(),
       ),
     );
@@ -288,7 +290,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
     setState(() {
       _currentIndex = index;
       _slideAnimation = Tween<Offset>(
-        begin: Offset(direction * 0.05, 0),
+        begin: Offset(direction * 0.035, 0),
         end: Offset.zero,
       ).animate(_tabCurvedAnimation);
     });
@@ -311,7 +313,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
     final selectedType = typeMap[optionIndex];
     Navigator.push(
       context,
-      MaterialPageRoute(
+      AppRoutes.modal(
         builder: (context) => DebtEntryScreen(initialType: selectedType),
       ),
     );
@@ -332,7 +334,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
 
     Navigator.push(
       context,
-      MaterialPageRoute(
+      AppRoutes.modal(
         builder: (context) =>
             TransactionEntryScreen(transactionType: selectedType),
       ),
@@ -383,21 +385,27 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
               ),
             ),
           ),
-          // Transparent barrier — only present when a speed-dial is open.
+          // Animated scrim barrier when a speed-dial is open.
           // Tapping it closes the dial without navigating anywhere.
-          if (_speedDialOpen || _debtDialOpen)
-            Positioned.fill(
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: !(_speedDialOpen || _debtDialOpen),
               child: GestureDetector(
                 onTap: () {
                   _speedDialKey.currentState?.close();
                   _debtDialKey.currentState?.close();
                 },
                 behavior: HitTestBehavior.opaque,
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.25),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  color: (_speedDialOpen || _debtDialOpen)
+                      ? Colors.black.withValues(alpha: 0.34)
+                      : Colors.transparent,
                 ),
               ),
             ),
+          ),
         ],
       ),
       bottomNavigationBar: Column(
@@ -409,35 +417,64 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
             onTap: _onTabTap,
             items: [
               BottomNavItem(
-                icon: Icons.receipt_long_outlined,
-                activeIcon: Icons.receipt_long,
+                icon: PhosphorIconsRegular.receipt,
+                activeIcon: PhosphorIconsFill.receipt,
                 label: ref.watch(translationsProvider).navTransactions,
               ),
               BottomNavItem(
-                icon: Icons.account_balance_wallet_outlined,
-                activeIcon: Icons.account_balance_wallet,
+                icon: PhosphorIconsRegular.wallet,
+                activeIcon: PhosphorIconsFill.wallet,
                 label: ref.watch(translationsProvider).navWallet,
               ),
               BottomNavItem(
-                icon: Icons.dashboard_outlined,
-                activeIcon: Icons.dashboard,
+                icon: PhosphorIconsRegular.squaresFour,
+                activeIcon: PhosphorIconsFill.squaresFour,
                 label: ref.watch(translationsProvider).dashboardOverview,
               ),
               BottomNavItem(
-                icon: Icons.trending_up_outlined,
-                activeIcon: Icons.trending_up,
+                icon: PhosphorIconsRegular.chartLineUp,
+                activeIcon: PhosphorIconsFill.chartLineUp,
                 label: ref.watch(translationsProvider).navWealth,
               ),
               BottomNavItem(
-                icon: Icons.settings_outlined,
-                activeIcon: Icons.settings,
+                icon: PhosphorIconsRegular.gearSix,
+                activeIcon: PhosphorIconsFill.gearSix,
                 label: ref.watch(translationsProvider).navSettings,
               ),
             ],
           ),
         ],
       ),
-      floatingActionButton: _getFab(context),
+      floatingActionButton: _buildAnimatedFab(context),
+    );
+  }
+
+  Widget _buildAnimatedFab(BuildContext context) {
+    final fab = _getFab(context);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) {
+        return Stack(
+          alignment: Alignment.bottomRight,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        );
+      },
+      transitionBuilder: (child, animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: animation,
+            alignment: Alignment.bottomRight,
+            child: child,
+          ),
+        );
+      },
+      child: fab ?? const SizedBox.shrink(key: ValueKey('fab_none')),
     );
   }
 
@@ -488,7 +525,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
               if (!mounted) return;
               Navigator.push(
                 context,
-                MaterialPageRoute(
+                AppRoutes.modal(
                   builder: (context) => const AccountEntryScreen(),
                 ),
               );
@@ -501,12 +538,14 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
         final wealthTab = ref.watch(wealthTabIndexProvider);
         if (wealthTab == 0) {
           return FabButton(
+            key: const ValueKey('fab_wealth_budget'),
             icon: Icons.add,
             onPressed: _openBudgetCreation,
           );
         }
         if (wealthTab == 1) {
           return FabButton(
+            key: const ValueKey('fab_wealth_goal'),
             icon: Icons.add,
             onPressed: () async {
               final premiumEnabled = ref.read(premiumEnabledProvider);
@@ -526,7 +565,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
               if (!mounted) return;
               Navigator.push(
                 context,
-                MaterialPageRoute(
+                AppRoutes.modal(
                   builder: (context) => const GoalEntryScreen(),
                 ),
               );
@@ -534,16 +573,20 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
           );
         }
         if (wealthTab == 2) {
-          return DebtSpeedDialFab(
-            key: _debtDialKey,
-            onSelected: _onDebtDialSelected,
-            onOpenChanged: (isOpen) {
-              setState(() => _debtDialOpen = isOpen);
-            },
+          return KeyedSubtree(
+            key: const ValueKey('fab_wealth_debt'),
+            child: DebtSpeedDialFab(
+              key: _debtDialKey,
+              onSelected: _onDebtDialSelected,
+              onOpenChanged: (isOpen) {
+                setState(() => _debtDialOpen = isOpen);
+              },
+            ),
           );
         }
         if (wealthTab == 3) {
           return FabButton(
+            key: const ValueKey('fab_wealth_invest'),
             icon: Icons.add,
             onPressed: () async {
               final premiumEnabled = ref.read(premiumEnabledProvider);
@@ -567,7 +610,7 @@ class _DashboardShellState extends ConsumerState<DashboardShell>
               if (!mounted) return;
               Navigator.push(
                 context,
-                MaterialPageRoute(
+                AppRoutes.modal(
                   builder: (context) => const InvestmentAssetEntryScreen(),
                 ),
               );

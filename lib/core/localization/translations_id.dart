@@ -81,6 +81,15 @@ class AppTranslationsId implements AppTranslations {
   @override String get entrySelectAccount => 'Pilih akun';
   @override String get entryAddNote => 'Tambah Catatan';
   @override String get entryEditNote => 'Ubah Catatan';
+  @override String get txnActionDuplicate => 'Duplikat';
+  @override String get txnDeleteConfirmTitle => 'Hapus transaksi?';
+  @override String get txnDeleteConfirmBody => 'Tindakan ini tidak dapat dibatalkan. Saldo dompet akan diperbarui.';
+  @override String get txnDeleted => 'Transaksi dihapus';
+  @override String get txnDeleteFailed => 'Gagal menghapus transaksi';
+  @override String get entryTransferFee => 'Biaya Transfer';
+  @override String get entryTransferFeeHint => 'Opsional (membuat catatan pengeluaran)';
+  @override String get entryTransferFeeCategory => 'Kategori Biaya';
+  @override String get entryTransferFeeCategoryHint => 'Pilih kategori biaya';
   
   // Transaction Feedback
   @override String transactionCreated(String amount) => 'Transaksi sebesar $amount berhasil dibuat!';

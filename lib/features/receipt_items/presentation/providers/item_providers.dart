@@ -6,6 +6,7 @@ import '../../../../core/database/database.dart';
 import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/widgets/premium_gate_modal.dart';
 import '../../../transactions/presentation/screens/transaction_entry_screen.dart';
 import 'receipt_providers.dart';
@@ -131,7 +132,7 @@ final itemsPremiumGateProvider =
     );
 
 /// Edit-mode route for the transaction a purchase belongs to.
-Route<void> transactionEntryRoute(int transactionId) => MaterialPageRoute<void>(
+Route<void> transactionEntryRoute(int transactionId) => AppRoutes.modal<void>(
   builder: (_) => TransactionEntryScreen(transactionId: transactionId),
 );
 

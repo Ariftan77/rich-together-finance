@@ -81,6 +81,15 @@ class AppTranslationsEn implements AppTranslations {
   @override String get entrySelectAccount => 'Select account';
   @override String get entryAddNote => 'Add Note';
   @override String get entryEditNote => 'Edit Note';
+  @override String get txnActionDuplicate => 'Duplicate';
+  @override String get txnDeleteConfirmTitle => 'Delete transaction?';
+  @override String get txnDeleteConfirmBody => 'This cannot be undone. The wallet balance will be updated.';
+  @override String get txnDeleted => 'Transaction deleted';
+  @override String get txnDeleteFailed => 'Could not delete the transaction';
+  @override String get entryTransferFee => 'Transfer Fee';
+  @override String get entryTransferFeeHint => 'Optional fee (creates an expense)';
+  @override String get entryTransferFeeCategory => 'Fee Category';
+  @override String get entryTransferFeeCategoryHint => 'Select fee category';
   
   // Transaction Feedback
   @override String transactionCreated(String amount) => 'Transaction of $amount created!';

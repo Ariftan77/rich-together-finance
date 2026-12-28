@@ -2,12 +2,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+import '../../../../core/providers/balance_privacy_provider.dart';
 import '../../../../core/services/analytics_service.dart';
 import '../../../../core/providers/service_providers.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
+import '../../../../shared/widgets/animated_money_text.dart';
+import '../../../../shared/widgets/glass_shimmer.dart';
 import '../../../../shared/widgets/premium_gate_modal.dart';
+import '../../../../shared/widgets/pressable_scale.dart';
 
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/glass_card.dart';
@@ -281,6 +286,85 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final adjustmentByCurrencyAsync = ref.watch(dashboardMonthlyAdjustmentByCurrencyProvider);
     final hasAdjustments = adjustmentByCurrencyAsync.valueOrNull?.isNotEmpty ?? false;
     final activeDebt = activeDebtAsync.valueOrNull;
+    final isMasked = ref.watch(balancePrivacyProvider);
+    final isLight = AppThemeProvider.isLightMode(context);
+
+    final hasSecondaryRows = investmentSummary.assets.isNotEmpty ||
+        activeDebt?.hasPayable == true ||
+        activeDebt?.hasReceivable == true ||
+        hasAdjustments;
+
+    final secondaryItems = <Widget>[
+      if (investmentSummary.assets.isNotEmpty)
+        _SummaryRow(
+          icon: PhosphorIconsFill.chartLineUp,
+          iconColor: isLight ? AppColors.primaryGoldTextLight : AppColors.primaryGold,
+          title: trans.dashboardInvestments,
+          subtitle: isMasked || investmentSummary.totalReturnPct == null
+              ? null
+              : '${trans.investmentGain} ${investmentSummary.totalGain >= 0 ? '+' : '-'}${baseCurrency.symbol} ${Formatters.formatCurrency(investmentSummary.totalGain.abs(), showDecimal: showDecimal)} (${investmentSummary.totalReturnPct! >= 0 ? '+' : ''}${investmentSummary.totalReturnPct!.toStringAsFixed(2)}%)',
+          value: isMasked
+              ? '${baseCurrency.symbol} ••••••'
+              : '${baseCurrency.symbol} ${Formatters.formatCurrency(investmentSummary.totalValue, showDecimal: showDecimal)}',
+        ),
+      if (activeDebt?.hasPayable == true)
+        _SummaryRow(
+          icon: PhosphorIconsFill.handCoins,
+          iconColor: Colors.orange,
+          title: '${trans.debtTitle} (${trans.debtPayable})',
+          value: isMasked
+              ? '${baseCurrency.symbol} ••••••'
+              : '${baseCurrency.symbol} ${Formatters.formatCurrency(activeDebt!.payable, showDecimal: showDecimal)}',
+          onTap: () => _showAmountBreakdown(
+            context,
+            title: '${trans.debtTitle} (${trans.debtPayable})',
+            icon: PhosphorIconsFill.handCoins,
+            iconColor: Colors.orange,
+            breakdownAsync: ref.read(dashboardActivePayableByCurrencyProvider),
+          ),
+        ),
+      if (activeDebt?.hasReceivable == true)
+        _SummaryRow(
+          icon: PhosphorIconsFill.handCoins,
+          iconColor: const Color(0xFF60A5FA),
+          title: '${trans.debtTitle} (${trans.debtReceivable})',
+          value: isMasked
+              ? '${baseCurrency.symbol} ••••••'
+              : '${baseCurrency.symbol} ${Formatters.formatCurrency(activeDebt!.receivable, showDecimal: showDecimal)}',
+          onTap: () => _showAmountBreakdown(
+            context,
+            title: '${trans.debtTitle} (${trans.debtReceivable})',
+            icon: PhosphorIconsFill.handCoins,
+            iconColor: const Color(0xFF60A5FA),
+            breakdownAsync: ref.read(dashboardActiveReceivableByCurrencyProvider),
+          ),
+        ),
+      if (hasAdjustments)
+        _SummaryRow(
+          icon: PhosphorIconsFill.slidersHorizontal,
+          iconColor: const Color(0xFFa78bfa),
+          title: trans.accountBalanceAdjustment,
+          subtitle: trans.commonThisMonth,
+          value: isMasked
+              ? '${baseCurrency.symbol} ••••••'
+              : monthlyAdjustmentAsync.when(
+                  data: (v) {
+                    final prefix = v >= 0 ? '+' : '-';
+                    return '$prefix${baseCurrency.symbol} ${Formatters.formatCurrency(v.abs(), showDecimal: showDecimal)}';
+                  },
+                  loading: () => '...',
+                  error: (_, _) => '--',
+                ),
+          onTap: () => _showAmountBreakdown(
+            context,
+            title: trans.accountBalanceAdjustment,
+            icon: PhosphorIconsFill.slidersHorizontal,
+            iconColor: const Color(0xFFa78bfa),
+            breakdownAsync: ref.read(dashboardMonthlyAdjustmentByCurrencyProvider),
+            signed: true,
+          ),
+        ),
+    ];
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -294,155 +378,88 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Summary Rows in a single GlassCard
-            GlassCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  _SummaryRow(
-                    icon: Icons.account_balance_wallet,
-                    iconColor: AppColors.primaryGold,
-                    title: trans.dashboardTotalBalance,
-                    value: totalBalanceAsync.when(
-                      data: (v) => '${baseCurrency.symbol} ${Formatters.formatCurrency(v, showDecimal: showDecimal)}',
-                      loading: () => '...',
-                      error: (_, _) => 'Error',
-                    ),
-                    onTap: () => _showCurrencyBreakdown(context),
-                    onLongPress: () => _showCurrencyBreakdown(context),
-                  ),
-                  _buildDivider(),
-                  _SummaryRow(
-                    icon: Icons.trending_up,
-                    iconColor: AppColors.success,
-                    title: trans.dashboardNetWorth,
-                    value: netWorthAsync.when(
-                      data: (v) => '${baseCurrency.symbol} ${Formatters.formatCurrency(v, showDecimal: showDecimal)}',
-                      loading: () => '...',
-                      error: (_, _) => 'Error',
-                    ),
-                    onTap: () => _showNetWorthBreakdown(context),
-                    onLongPress: () => _showNetWorthBreakdown(context),
-                  ),
-                  // Investments, only once the user actually tracks something
-                  if (investmentSummary.assets.isNotEmpty) ...[
-                    _buildDivider(),
-                    _SummaryRow(
-                      icon: Icons.show_chart,
-                      iconColor: AppColors.primaryGold,
-                      title: trans.dashboardInvestments,
-                      // Gain, not raw value change - deposits are not growth.
-                      subtitle: investmentSummary.totalReturnPct == null
-                          ? null
-                          : '${trans.investmentGain} ${investmentSummary.totalGain >= 0 ? '+' : '-'}${baseCurrency.symbol} ${Formatters.formatCurrency(investmentSummary.totalGain.abs(), showDecimal: showDecimal)} (${investmentSummary.totalReturnPct! >= 0 ? '+' : ''}${investmentSummary.totalReturnPct!.toStringAsFixed(2)}%)',
-                      value: '${baseCurrency.symbol} ${Formatters.formatCurrency(investmentSummary.totalValue, showDecimal: showDecimal)}',
-                    ),
-                  ],
-                  // Active debts below Net Worth (all-time outstanding, cleared when settled)
-                  if (activeDebt?.hasPayable == true) ...[
-                    _buildDivider(),
-                    _SummaryRow(
-                      icon: Icons.people_outline,
-                      iconColor: Colors.orange,
-                      title: '${trans.debtTitle} (${trans.debtPayable})',
-                      subtitle: null,
-                      value: '${baseCurrency.symbol} ${Formatters.formatCurrency(activeDebt!.payable, showDecimal: showDecimal)}',
-                      onTap: () => _showAmountBreakdown(
-                        context,
-                        title: '${trans.debtTitle} (${trans.debtPayable})',
-                        icon: Icons.people_outline,
-                        iconColor: Colors.orange,
-                        breakdownAsync: ref.read(dashboardActivePayableByCurrencyProvider),
-                      ),
-                    ),
-                  ],
-                  if (activeDebt?.hasReceivable == true) ...[
-                    _buildDivider(),
-                    _SummaryRow(
-                      icon: Icons.people_outline,
-                      iconColor: const Color(0xFF60A5FA),
-                      title: '${trans.debtTitle} (${trans.debtReceivable})',
-                      subtitle: null,
-                      value: '${baseCurrency.symbol} ${Formatters.formatCurrency(activeDebt!.receivable, showDecimal: showDecimal)}',
-                      onTap: () => _showAmountBreakdown(
-                        context,
-                        title: '${trans.debtTitle} (${trans.debtReceivable})',
-                        icon: Icons.people_outline,
-                        iconColor: const Color(0xFF60A5FA),
-                        breakdownAsync: ref.read(dashboardActiveReceivableByCurrencyProvider),
-                      ),
-                    ),
-                  ],
-                  _buildDivider(),
-                  _SummaryRow(
-                    icon: Icons.arrow_downward,
-                    iconColor: AppColors.success,
+            // 1. Hero Net Worth & Total Wallet Balance Card
+            _OverviewHeroCard(
+              netWorthLabel: trans.dashboardNetWorth,
+              totalBalanceLabel: trans.dashboardTotalBalance,
+              netWorthAsync: netWorthAsync,
+              totalBalanceAsync: totalBalanceAsync,
+              baseCurrency: baseCurrency,
+              showDecimal: showDecimal,
+              isMasked: isMasked,
+              onToggleMask: () => ref.read(balancePrivacyProvider.notifier).toggle(),
+              onTapNetWorth: () => _showNetWorthBreakdown(context),
+              onTapTotalBalance: () => _showCurrencyBreakdown(context),
+            ),
+
+            const SizedBox(height: 12),
+
+            // 2. Side-by-Side Monthly Income & Expense Cards
+            Row(
+              children: [
+                Expanded(
+                  child: _CashFlowStatCard(
                     title: trans.dashboardIncome,
                     subtitle: trans.commonThisMonth,
-                    value: monthlyIncomeAsync.when(
-                      data: (v) => '${baseCurrency.symbol} ${Formatters.formatCurrency(v, showDecimal: showDecimal)}',
-                      loading: () => '...',
-                      error: (_, _) => 'Error',
-                    ),
+                    icon: PhosphorIconsBold.arrowDownLeft,
+                    accentColor: isLight ? AppColors.successLight : const Color(0xFF34D399),
+                    amountAsync: monthlyIncomeAsync,
+                    baseCurrency: baseCurrency,
+                    showDecimal: showDecimal,
+                    isMasked: isMasked,
+                    signPrefix: '+',
                     onTap: () => _showAmountBreakdown(
                       context,
                       title: trans.dashboardIncome,
-                      icon: Icons.arrow_downward,
+                      icon: PhosphorIconsBold.arrowDownLeft,
                       iconColor: AppColors.success,
                       breakdownAsync: ref.read(dashboardMonthlyIncomeByCurrencyProvider),
                     ),
                   ),
-                  _buildDivider(),
-                  _SummaryRow(
-                    icon: Icons.arrow_upward,
-                    iconColor: AppColors.error,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _CashFlowStatCard(
                     title: trans.dashboardExpense,
                     subtitle: trans.commonThisMonth,
-                    value: monthlyExpenseAsync.when(
-                      data: (v) => '${baseCurrency.symbol} ${Formatters.formatCurrency(v, showDecimal: showDecimal)}',
-                      loading: () => '...',
-                      error: (_, _) => 'Error',
-                    ),
+                    icon: PhosphorIconsBold.arrowUpRight,
+                    accentColor: isLight ? AppColors.errorLight : const Color(0xFFFB7185),
+                    amountAsync: monthlyExpenseAsync,
+                    baseCurrency: baseCurrency,
+                    showDecimal: showDecimal,
+                    isMasked: isMasked,
+                    signPrefix: '-',
                     onTap: () => _showAmountBreakdown(
                       context,
                       title: trans.dashboardExpense,
-                      icon: Icons.arrow_upward,
+                      icon: PhosphorIconsBold.arrowUpRight,
                       iconColor: AppColors.error,
                       breakdownAsync: ref.read(dashboardMonthlyExpenseByCurrencyProvider),
                     ),
                   ),
-                  if (hasAdjustments) ...[
-                    _buildDivider(),
-                    _SummaryRow(
-                      icon: Icons.tune,
-                      iconColor: const Color(0xFFa78bfa),
-                      title: trans.accountBalanceAdjustment,
-                      subtitle: trans.commonThisMonth,
-                      value: monthlyAdjustmentAsync.when(
-                        data: (v) {
-                          final prefix = v >= 0 ? '+' : '-';
-                          return '$prefix${baseCurrency.symbol} ${Formatters.formatCurrency(v.abs(), showDecimal: showDecimal)}';
-                        },
-                        loading: () => '...',
-                        error: (_, _) => 'Error',
-                      ),
-                      onTap: () => _showAmountBreakdown(
-                        context,
-                        title: trans.accountBalanceAdjustment,
-                        icon: Icons.tune,
-                        iconColor: const Color(0xFFa78bfa),
-                        breakdownAsync: ref.read(dashboardMonthlyAdjustmentByCurrencyProvider),
-                        signed: true,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
+
+            // 3. Optional Investments / Debts / Adjustments breakdown rows
+            if (hasSecondaryRows) ...[
+              const SizedBox(height: 12),
+              GlassCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < secondaryItems.length; i++) ...[
+                      if (i > 0) _buildDivider(),
+                      secondaryItems[i],
+                    ],
+                  ],
+                ),
+              ),
+            ],
 
             const SizedBox(height: 16),
 
@@ -454,10 +471,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             // Category Pie Chart
             categoryBreakdownAsync.when(
               data: (breakdown) => CategoryPieChart(data: breakdown, currencySymbol: baseCurrency.symbol, showDecimal: showDecimal),
-              loading: () => const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: CircularProgressIndicator(color: AppColors.primaryGold),
+              loading: () => const GlassCard(
+                padding: EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    GlassShimmerBox(width: 140, height: 18),
+                    SizedBox(height: 24),
+                    Center(
+                      child: GlassShimmerBox(
+                        width: 160,
+                        height: 160,
+                        borderRadius: 80,
+                      ),
+                    ),
+                    SizedBox(height: 20),
+                    GlassShimmerBox(width: double.infinity, height: 14),
+                    SizedBox(height: 10),
+                    GlassShimmerBox(width: 220, height: 14),
+                  ],
                 ),
               ),
               error: (error, _) => Center(
@@ -1528,6 +1560,368 @@ class _ReportRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _OverviewHeroCard extends StatelessWidget {
+  final String netWorthLabel;
+  final String totalBalanceLabel;
+  final AsyncValue<double> netWorthAsync;
+  final AsyncValue<double> totalBalanceAsync;
+  final Currency baseCurrency;
+  final bool showDecimal;
+  final bool isMasked;
+  final VoidCallback onToggleMask;
+  final VoidCallback onTapNetWorth;
+  final VoidCallback onTapTotalBalance;
+
+  const _OverviewHeroCard({
+    required this.netWorthLabel,
+    required this.totalBalanceLabel,
+    required this.netWorthAsync,
+    required this.totalBalanceAsync,
+    required this.baseCurrency,
+    required this.showDecimal,
+    required this.isMasked,
+    required this.onToggleMask,
+    required this.onTapNetWorth,
+    required this.onTapTotalBalance,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = AppThemeProvider.isLightMode(context);
+    final goldText =
+        isLight ? AppColors.primaryGoldTextLight : AppColors.primaryGold;
+    final primaryText = isLight ? AppColors.textPrimaryLight : Colors.white;
+    final mutedText = isLight
+        ? const Color(0xFF64748B)
+        : Colors.white.withValues(alpha: 0.65);
+
+    return GlassCard(
+      padding: const EdgeInsets.all(20),
+      borderColor:
+          AppColors.primaryGold.withValues(alpha: isLight ? 0.28 : 0.24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Eyebrow header + privacy toggle
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGold
+                      .withValues(alpha: isLight ? 0.14 : 0.18),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  PhosphorIconsFill.trendUp,
+                  color: goldText,
+                  size: 16,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  netWorthLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: mutedText,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ),
+              PressableScale(
+                key: const Key('overview-privacy-toggle'),
+                pressedScale: 0.88,
+                haptic: PressHaptic.selection,
+                onTap: onToggleMask,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: isLight
+                        ? Colors.black.withValues(alpha: 0.04)
+                        : Colors.white.withValues(alpha: 0.06),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isMasked
+                        ? PhosphorIconsRegular.eyeSlash
+                        : PhosphorIconsRegular.eye,
+                    size: 18,
+                    color: mutedText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // Hero Net Worth Value
+          PressableScale(
+            pressedScale: 0.985,
+            haptic: PressHaptic.light,
+            onTap: onTapNetWorth,
+            onLongPress: onTapNetWorth,
+            child: Row(
+              children: [
+                Expanded(
+                  child: netWorthAsync.when(
+                    data: (v) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedMoneyText(
+                          value: v,
+                          currency: baseCurrency,
+                          symbolPrefix: baseCurrency.symbol,
+                          showDecimal: showDecimal,
+                          masked: isMasked,
+                          style: TextStyle(
+                            color: primaryText,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    loading: () => const GlassShimmerBox(
+                      width: 190,
+                      height: 34,
+                      borderRadius: 10,
+                    ),
+                    error: (_, _) => Text(
+                      '--',
+                      style: TextStyle(
+                        color: mutedText,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  PhosphorIconsBold.caretRight,
+                  size: 15,
+                  color: mutedText.withValues(alpha: 0.6),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // Integrated Wallet Total Balance Sub-Pill
+          PressableScale(
+            pressedScale: 0.98,
+            haptic: PressHaptic.light,
+            onTap: onTapTotalBalance,
+            onLongPress: onTapTotalBalance,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: isLight
+                    ? const Color(0xFFF8FAFC)
+                    : Colors.white.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isLight
+                      ? Colors.black.withValues(alpha: 0.06)
+                      : Colors.white.withValues(alpha: 0.08),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    PhosphorIconsFill.wallet,
+                    color: goldText,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      totalBalanceLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: mutedText,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  totalBalanceAsync.when(
+                    data: (v) => Flexible(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: AnimatedMoneyText(
+                            value: v,
+                            currency: baseCurrency,
+                            symbolPrefix: baseCurrency.symbol,
+                            showDecimal: showDecimal,
+                            masked: isMasked,
+                            style: TextStyle(
+                              color: primaryText,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    loading: () => const GlassShimmerBox(
+                      width: 100,
+                      height: 16,
+                      borderRadius: 6,
+                    ),
+                    error: (_, _) => Text(
+                      '--',
+                      style: TextStyle(color: mutedText, fontSize: 14),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    PhosphorIconsBold.caretRight,
+                    size: 13,
+                    color: mutedText.withValues(alpha: 0.5),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CashFlowStatCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accentColor;
+  final AsyncValue<double> amountAsync;
+  final Currency baseCurrency;
+  final bool showDecimal;
+  final bool isMasked;
+  final String signPrefix;
+  final VoidCallback onTap;
+
+  const _CashFlowStatCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accentColor,
+    required this.amountAsync,
+    required this.baseCurrency,
+    required this.showDecimal,
+    required this.isMasked,
+    required this.signPrefix,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = AppThemeProvider.isLightMode(context);
+    final primaryText = isLight ? AppColors.textPrimaryLight : Colors.white;
+    final mutedText = isLight
+        ? const Color(0xFF64748B)
+        : Colors.white.withValues(alpha: 0.6);
+
+    return GlassCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      borderRadius: 20,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isLight ? 0.12 : 0.16),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, color: accentColor, size: 15),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: primaryText,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: mutedText,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          amountAsync.when(
+            data: (v) => Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: AnimatedMoneyText(
+                  value: v,
+                  currency: baseCurrency,
+                  symbolPrefix: baseCurrency.symbol,
+                  signPrefix: v > 0 ? signPrefix : '',
+                  showDecimal: showDecimal,
+                  masked: isMasked,
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            loading: () => const GlassShimmerBox(
+              width: 110,
+              height: 18,
+              borderRadius: 6,
+            ),
+            error: (_, _) => Text(
+              '--',
+              style: TextStyle(color: mutedText, fontSize: 14),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

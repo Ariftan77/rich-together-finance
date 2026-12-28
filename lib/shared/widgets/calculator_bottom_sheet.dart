@@ -5,6 +5,7 @@ import '../theme/app_theme_mode.dart';
 import '../theme/colors.dart';
 import '../theme/theme_provider_widget.dart';
 import '../utils/formatters.dart';
+import 'pressable_scale.dart';
 
 /// A calculator-style bottom sheet for amount input.
 /// Supports basic arithmetic operations (+, -, *, /).
@@ -494,7 +495,9 @@ class _CalculatorBottomSheetState extends State<CalculatorBottomSheet> {
                       child: Column(
                         children: [
                           // = button
-                          GestureDetector(
+                          PressableScale(
+                            pressedScale: 0.92,
+                            haptic: PressHaptic.none,
                             onTap: _onEquals,
                             child: Container(
                               height: 34,
@@ -516,7 +519,9 @@ class _CalculatorBottomSheetState extends State<CalculatorBottomSheet> {
                             ),
                           ),
                           // Cancel button
-                          GestureDetector(
+                          PressableScale(
+                            pressedScale: 0.92,
+                            haptic: PressHaptic.light,
                             onTap: () => Navigator.of(context).pop(),
                             child: Container(
                               height: 34,
@@ -542,7 +547,9 @@ class _CalculatorBottomSheetState extends State<CalculatorBottomSheet> {
                             ),
                           ),
                           // OK button
-                          GestureDetector(
+                          PressableScale(
+                            pressedScale: 0.94,
+                            haptic: PressHaptic.none,
                             onTap: _onOk,
                             child: Container(
                               height: 52,
@@ -625,7 +632,9 @@ class _CalculatorBottomSheetState extends State<CalculatorBottomSheet> {
         break;
     }
 
-    return GestureDetector(
+    return PressableScale(
+      pressedScale: 0.91,
+      haptic: PressHaptic.none,
       onTap: btn.onTap,
       child: Container(
         height: 52,

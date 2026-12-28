@@ -16,6 +16,7 @@ import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/currency_picker_field.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/sticky_action_bar.dart';
 import '../../../../shared/widgets/glass_input.dart';
 import '../../domain/investment_math.dart';
 import '../providers/investment_providers.dart';
@@ -280,6 +281,16 @@ class _InvestmentAssetEntryScreenState
         Scaffold(
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: true,
+          bottomNavigationBar: StickyActionBar(
+            child: GlassButton(
+              text: trans.investmentSaveButton,
+              onPressed: _isLoading ? () {} : _save,
+              isPrimary: true,
+              isFullWidth: true,
+              size: GlassButtonSize.large,
+              isLoading: _isLoading,
+            ),
+          ),
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
@@ -425,14 +436,7 @@ class _InvestmentAssetEntryScreenState
                       maxLines: 2,
                     ),
 
-                    const SizedBox(height: 32),
-                    GlassButton(
-                      text: trans.investmentSaveButton,
-                      onPressed: _isLoading ? () {} : _save,
-                      isPrimary: true,
-                      isFullWidth: true,
-                      isLoading: _isLoading,
-                    ),
+                    const SizedBox(height: 16),
 
                     if (_isEdit) ...[
                       const SizedBox(height: 8),

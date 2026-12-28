@@ -7,6 +7,7 @@ import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
 
@@ -368,12 +369,17 @@ class _TxItem extends StatelessWidget {
           }
           final nav = Navigator.of(context);
           nav.push(
-            MaterialPageRoute(
-              builder: (_) => (transaction.type == TransactionType.debtPaymentOut ||
-                      transaction.type == TransactionType.debtPaymentIn)
-                  ? DebtPaymentViewScreen(transactionId: transaction.id)
-                  : TransactionEntryScreen(transactionId: transaction.id, transactionType: transaction.type),
-            ),
+            (transaction.type == TransactionType.debtPaymentOut ||
+                    transaction.type == TransactionType.debtPaymentIn)
+                ? MaterialPageRoute(
+                    builder: (_) => DebtPaymentViewScreen(transactionId: transaction.id),
+                  )
+                : AppRoutes.modal(
+                    builder: (_) => TransactionEntryScreen(
+                      transactionId: transaction.id,
+                      transactionType: transaction.type,
+                    ),
+                  ),
           );
         },
         child: GlassCard(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/providers/balance_privacy_provider.dart';
 import '../../../../core/services/analytics_service.dart';
 import 'package:tutorial_coach_mark/tutorial_coach_mark.dart';
 import '../../../../core/database/database.dart';
@@ -11,12 +13,16 @@ import '../../../../core/providers/nav_providers.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../shared/tour/tour_content.dart';
 import '../../../../shared/tour/tour_keys.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/theme/colors.dart';
 
 import '../../../../shared/utils/formatters.dart';
+import '../../../../shared/widgets/animated_money_text.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/glass_shimmer.dart';
+import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/multi_currency_picker_field.dart';
 import '../../../../core/providers/currency_exchange_providers.dart';
 import '../../../../core/services/currency_exchange_service.dart';
@@ -225,9 +231,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final totalBalanceAsync = ref.watch(_walletFilteredTotalBalanceProvider);
     final baseCurrency = ref.watch(defaultCurrencyProvider);
     final showDecimal = ref.watch(showDecimalProvider);
+    final isMasked = ref.watch(balancePrivacyProvider);
 
     final themeMode = AppThemeProvider.of(context);
     final isLight = themeMode == AppThemeMode.light || (themeMode == AppThemeMode.system && MediaQuery.platformBrightnessOf(context) == Brightness.light);
+    final goldAccent = isLight ? AppColors.primaryGoldTextLight : AppColors.primaryGold;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -240,7 +248,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               // Header with title
               Text(
                 trans.walletTitle,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                style: Theme.of(context).textTheme.displaySmall?.copyWith(
                   color: isLight ? AppColors.textPrimaryLight : Colors.white,
                 ),
               ),
@@ -248,22 +256,23 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               // Total Balance Card
               GlassCard(
                 key: _tourKeyBalance,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                borderColor: AppColors.primaryGold.withValues(alpha: isLight ? 0.28 : 0.22),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
                         color: AppColors.primaryGold.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(
-                        Icons.account_balance_wallet,
-                        color: AppColors.primaryGold,
+                      child: Icon(
+                        PhosphorIconsFill.wallet,
+                        color: goldAccent,
                         size: 22,
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,24 +280,36 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                           Text(
                             trans.dashboardTotalBalance,
                             style: TextStyle(
-                              color: isLight ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.6),
+                              color: isLight ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.65),
                               fontSize: 12,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 4),
                           totalBalanceAsync.when(
-                            data: (v) => Text(
-                              '${baseCurrency.symbol} ${Formatters.formatCurrency(v, showDecimal: showDecimal)}',
-                              style: TextStyle(
-                                color: isLight ? AppColors.textPrimaryLight : Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
+                            data: (v) => Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: AnimatedMoneyText(
+                                  value: v,
+                                  currency: baseCurrency,
+                                  symbolPrefix: baseCurrency.symbol,
+                                  showDecimal: showDecimal,
+                                  masked: isMasked,
+                                  style: TextStyle(
+                                    color: isLight ? AppColors.textPrimaryLight : Colors.white,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
                               ),
                             ),
-                            loading: () => Text(
-                              '...',
-                              style: TextStyle(color: isLight ? AppColors.textPrimaryLight : Colors.white, fontSize: 20),
+                            loading: () => const GlassShimmerBox(
+                              width: 140,
+                              height: 24,
+                              borderRadius: 8,
                             ),
                             error: (e, s) => Text(
                               '--',
@@ -296,6 +317,31 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    PressableScale(
+                      key: const Key('wallet-privacy-toggle'),
+                      pressedScale: 0.88,
+                      haptic: PressHaptic.selection,
+                      onTap: () => ref.read(balancePrivacyProvider.notifier).toggle(),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: isLight
+                              ? Colors.black.withValues(alpha: 0.04)
+                              : Colors.white.withValues(alpha: 0.06),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          isMasked
+                              ? PhosphorIconsRegular.eyeSlash
+                              : PhosphorIconsRegular.eye,
+                          size: 18,
+                          color: isLight
+                              ? const Color(0xFF64748B)
+                              : Colors.white.withValues(alpha: 0.65),
+                        ),
                       ),
                     ),
                   ],
@@ -314,9 +360,14 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Icon(
-                      isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                      color: isLight ? AppColors.textPrimaryLight : Colors.white,
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        Icons.keyboard_arrow_down,
+                        color: isLight ? AppColors.textPrimaryLight : Colors.white,
+                      ),
                     ),
                     if (selectedCurrencies.isNotEmpty || selectedTypes.isNotEmpty || searchQuery.isNotEmpty)
                       Container(
@@ -331,6 +382,13 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   ],
                 ),
               ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
               if (isExpanded) ...[
                 const SizedBox(height: 12),
                 // Search bar
@@ -413,6 +471,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
+                  ],
+                ),
+              ),
               Expanded(
                 child: accountsAsync.when(
                   data: (accounts) {
@@ -453,6 +514,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                     }
 
                     return ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 96),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
                         final account = filtered[index];
@@ -462,7 +524,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                           onTap: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(
+                              AppRoutes.modal(
                                 builder: (context) =>
                                     AccountEntryScreen(account: account),
                               ),
@@ -475,7 +537,31 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                       },
                     );
                   },
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () => ListView.builder(
+                    itemCount: 3,
+                    itemBuilder: (_, _) => const GlassCard(
+                      margin: EdgeInsets.only(bottom: 10),
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      borderRadius: 20,
+                      child: Row(
+                        children: [
+                          GlassShimmerBox(width: 44, height: 44, borderRadius: 13),
+                          SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                GlassShimmerBox(width: 110, height: 15, borderRadius: 6),
+                                SizedBox(height: 6),
+                                GlassShimmerBox(width: 75, height: 12, borderRadius: 6),
+                              ],
+                            ),
+                          ),
+                          GlassShimmerBox(width: 90, height: 16, borderRadius: 6),
+                        ],
+                      ),
+                    ),
+                  ),
                   error: (err, stack) => Center(child: Text('Error: $err')),
                 ),
               ),
@@ -536,9 +622,13 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLight = AppThemeProvider.isLightMode(context);
-    return GestureDetector(
+    return PressableScale(
+      pressedScale: 0.93,
+      haptic: isSelected ? PressHaptic.none : PressHaptic.selection,
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primaryGold : AppColors.glassBackground,

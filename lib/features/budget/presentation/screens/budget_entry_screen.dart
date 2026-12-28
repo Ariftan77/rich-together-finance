@@ -12,6 +12,7 @@ import '../../../../shared/theme/colors.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/sticky_action_bar.dart';
 import '../../../../shared/widgets/currency_picker_field.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/calculator_bottom_sheet.dart';
@@ -218,6 +219,15 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
         Scaffold(
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: true,
+          bottomNavigationBar: StickyActionBar(
+            child: GlassButton(
+              text: trans.save,
+              isFullWidth: true,
+              size: GlassButtonSize.large,
+              onPressed: () => _saveBudget(),
+              isLoading: _isLoading,
+            ),
+          ),
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
@@ -511,15 +521,7 @@ class _BudgetEntryScreenState extends ConsumerState<BudgetEntryScreen> {
                       }).toList(),
                     ),
 
-                    const SizedBox(height: 32),
-
-                    GlassButton(
-                      text: trans.save,
-                      isFullWidth: true,
-                      size: GlassButtonSize.large,
-                      onPressed: () => _saveBudget(),
-                      isLoading: _isLoading,
-                    ),
+                    const SizedBox(height: 16),
 
                     if (_editingBudget != null) ...[
                       const SizedBox(height: 16),

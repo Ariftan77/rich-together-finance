@@ -7,6 +7,7 @@ import '../../../../core/models/enums.dart';
 import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/utils/formatters.dart';
@@ -95,7 +96,7 @@ class InvestmentAssetDetailScreen extends ConsumerWidget {
                   onPressed: () async {
                     final gone = await Navigator.push<bool>(
                       context,
-                      MaterialPageRoute(
+                      AppRoutes.modal(
                         builder: (_) => InvestmentAssetEntryScreen(asset: asset),
                       ),
                     );

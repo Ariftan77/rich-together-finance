@@ -1,7 +1,9 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../theme/app_theme_mode.dart';
 import '../theme/colors.dart';
 import '../theme/theme_provider_widget.dart';
+import 'pressable_scale.dart';
 
 class GlassBottomNav extends StatelessWidget {
   final int currentIndex;
@@ -15,6 +17,8 @@ class GlassBottomNav extends StatelessWidget {
     required this.items,
   });
 
+  static const Cubic _glideCurve = Cubic(0.22, 1.0, 0.36, 1.0);
+
   @override
   Widget build(BuildContext context) {
     final themeMode = AppThemeProvider.of(context);
@@ -23,30 +27,41 @@ class GlassBottomNav extends StatelessWidget {
             MediaQuery.platformBrightnessOf(context) == Brightness.light);
     final isDefault = themeMode == AppThemeMode.defaultTheme;
 
-    // Nav background color
+    // Frosted glass surface per theme — rich enough to keep labels crisp over
+    // scrolled list items while letting background color bleed softly through.
     final Color navBgColor = isDefault
-        ? AppColors.glassBackground
+        ? const Color(0xFF17253D).withValues(alpha: 0.74)
         : isLight
-            ? Colors.white.withValues(alpha: 0.85)
-            : const Color(0xFF000000).withValues(alpha: 0.85);
+            ? Colors.white.withValues(alpha: 0.84)
+            : const Color(0xFF0A0A0A).withValues(alpha: 0.84);
 
-    // Nav border color
+    // Specular border color
     final Color navBorderColor = isDefault
-        ? AppColors.glassBorder
+        ? Colors.white.withValues(alpha: 0.16)
         : isLight
-            ? Colors.black.withValues(alpha: 0.1)
+            ? Colors.black.withValues(alpha: 0.08)
             : const Color(0xFF2A2A2A);
 
-    // Inactive icon/label color
-    final Color inactiveColor = isLight
-        ? const Color(0xFF64748B)
-        : AppColors.textSecondary;
+    // Active & inactive foreground colors (AA-safe gold in light mode)
+    final Color activeColor =
+        isLight ? AppColors.primaryGoldTextLight : AppColors.primaryGold;
+    final Color inactiveColor =
+        isLight ? const Color(0xFF64748B) : AppColors.textSecondary;
+
+    // Active gliding pill fill & border
+    final Color pillFill =
+        AppColors.primaryGold.withValues(alpha: isLight ? 0.16 : 0.18);
+    final Color pillBorder =
+        AppColors.primaryGold.withValues(alpha: isLight ? 0.30 : 0.32);
 
     // On edge-to-edge devices the system nav bar extends behind our UI.
     // Use viewPadding.bottom so the pill sits above the gesture area on all
     // devices (typically 24–48 dp depending on nav mode and display cutout).
     final double bottomInset = MediaQuery.of(context).viewPadding.bottom;
     final double bottomMargin = bottomInset > 0 ? bottomInset : 16;
+
+    final int safeIndex =
+        items.isEmpty ? 0 : currentIndex.clamp(0, items.length - 1);
 
     return Container(
       margin: EdgeInsets.only(left: 16, right: 16, bottom: bottomMargin),
@@ -56,88 +71,134 @@ class GlassBottomNav extends StatelessWidget {
         borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isLight ? 0.08 : 0.2),
-            blurRadius: 20,
+            color: Colors.black.withValues(alpha: isLight ? 0.08 : 0.28),
+            blurRadius: 24,
             offset: const Offset(0, 10),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
-        child: Container(
-          decoration: BoxDecoration(
-            color: navBgColor,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(
-              color: navBorderColor,
-              width: 1.0,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            decoration: BoxDecoration(
+              color: navBgColor,
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(
+                color: navBorderColor,
+                width: 1.0,
+              ),
             ),
-          ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: items.map((item) {
-                final int index = items.indexOf(item);
-                final bool isSelected = currentIndex == index;
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final count = items.isEmpty ? 1 : items.length;
+                final slotWidth = constraints.maxWidth / count;
 
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () => onTap(index),
-                    child: Container(
-                      color: Colors.transparent,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.all(8),
+                return Stack(
+                  children: [
+                    // Gliding active indicator pill
+                    if (items.isNotEmpty)
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 280),
+                        curve: _glideCurve,
+                        left: safeIndex * slotWidth + 6,
+                        width: (slotWidth - 12).clamp(0.0, constraints.maxWidth),
+                        top: 7,
+                        bottom: 7,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primaryGold.withValues(alpha: isLight ? 0.15 : 0.2)
-                                  : Colors.transparent,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              isSelected ? item.activeIcon : item.icon,
-                              color: isSelected
-                                  ? AppColors.primaryGold
-                                  : inactiveColor,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          // Shrink-to-fit rather than ellipsis/clip: five
-                          // slots leave no room for long labels
-                          // ("Transactions", "Pengaturan") at larger text sizes.
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                item.label,
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? AppColors.primaryGold
-                                      : inactiveColor,
-                                  fontSize: 10,
-                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                ),
-                                maxLines: 1,
+                              color: pillFill,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: pillBorder,
+                                width: 1.0,
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
+
+                    // Tab items row
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: List.generate(items.length, (index) {
+                        final item = items[index];
+                        final isSelected = safeIndex == index;
+
+                        return Expanded(
+                          child: PressableScale(
+                            pressedScale: 0.91,
+                            haptic: isSelected
+                                ? PressHaptic.none
+                                : PressHaptic.selection,
+                            onTap: () => onTap(index),
+                            child: Container(
+                              color: Colors.transparent,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  AnimatedScale(
+                                    scale: isSelected ? 1.1 : 1.0,
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutBack,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        isSelected ? item.activeIcon : item.icon,
+                                        color: isSelected
+                                            ? activeColor
+                                            : inactiveColor,
+                                        size: 23,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  // Shrink-to-fit rather than ellipsis/clip: five
+                                  // slots leave no room for long labels
+                                  // ("Transactions", "Pengaturan") at larger text sizes.
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: AnimatedDefaultTextStyle(
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        style: TextStyle(
+                                          color: isSelected
+                                              ? activeColor
+                                              : inactiveColor,
+                                          fontSize: 10,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                        ),
+                                        child: Text(
+                                          item.label,
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
                     ),
-                  ),
+                  ],
                 );
-              }).toList(),
+              },
             ),
           ),
         ),
+      ),
     );
   }
 }
-
 
 class BottomNavItem {
   final IconData icon;

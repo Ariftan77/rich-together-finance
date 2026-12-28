@@ -8,6 +8,7 @@ import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/utils/formatters.dart';
@@ -126,15 +127,17 @@ class RecentTransactionsWidget extends ConsumerWidget {
                         }
                         Navigator.push(
                           context,
-                          MaterialPageRoute(
-                            builder: (context) => (transaction.type == TransactionType.debtPaymentOut ||
-                                    transaction.type == TransactionType.debtPaymentIn)
-                                ? DebtPaymentViewScreen(transactionId: transaction.id)
-                                : TransactionEntryScreen(
+                          (transaction.type == TransactionType.debtPaymentOut ||
+                                  transaction.type == TransactionType.debtPaymentIn)
+                              ? MaterialPageRoute(
+                                  builder: (context) => DebtPaymentViewScreen(transactionId: transaction.id),
+                                )
+                              : AppRoutes.modal(
+                                  builder: (context) => TransactionEntryScreen(
                                     transactionId: transaction.id,
                                     transactionType: transaction.type,
                                   ),
-                          ),
+                                ),
                         );
                       },
                       child: Container(

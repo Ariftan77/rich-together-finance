@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import '../../core/providers/locale_provider.dart';
 import '../theme/app_theme_mode.dart';
 import '../theme/colors.dart';
 import '../theme/theme_provider_widget.dart';
+import 'pressable_scale.dart';
 
 /// A speed-dial FAB for the Debt tab that expands to show two options:
 ///   0 = I Owe (payable)
@@ -40,15 +42,20 @@ class DebtSpeedDialFabState extends ConsumerState<DebtSpeedDialFab>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 180),
     );
     _expandAnim = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutCubic,
+      curve: const Cubic(0.22, 1.0, 0.36, 1.0),
       reverseCurve: Curves.easeInCubic,
     );
     _rotateAnim = Tween<double>(begin: 0.0, end: 0.375).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeInCubic,
+      ),
     );
   }
 
@@ -79,9 +86,7 @@ class DebtSpeedDialFabState extends ConsumerState<DebtSpeedDialFab>
 
   void _handleOptionTap(int index) {
     close();
-    Future.delayed(const Duration(milliseconds: 120), () {
-      widget.onSelected(index);
-    });
+    widget.onSelected(index);
   }
 
   @override
@@ -92,8 +97,8 @@ class DebtSpeedDialFabState extends ConsumerState<DebtSpeedDialFab>
         (themeMode == AppThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.light);
 
-    final double fabAlpha = isLight ? 0.75 : 0.5;
-    final double shadowAlpha = isLight ? 0.25 : 0.4;
+    final double fabAlpha = isLight ? 0.92 : 0.88;
+    final double shadowAlpha = isLight ? 0.28 : 0.42;
 
     final options = [
       _DebtDialOption(
@@ -119,49 +124,51 @@ class DebtSpeedDialFabState extends ConsumerState<DebtSpeedDialFab>
             option: options[i],
             index: i,
             isLight: isLight,
-            staggerDelay: i * 0.15,
+            staggerDelay: (options.length - 1 - i) * 0.10,
           ),
           const SizedBox(height: 12),
         ],
 
         // Main FAB
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                AppColors.primaryGold.withValues(alpha: fabAlpha),
-                AppColors.primaryGoldAccent.withValues(alpha: fabAlpha),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryGold.withValues(alpha: shadowAlpha),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
+        PressableScale(
+          pressedScale: 0.91,
+          haptic: PressHaptic.none,
+          onTap: toggle,
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.primaryGold.withValues(alpha: fabAlpha),
+                  AppColors.primaryGoldAccent.withValues(alpha: fabAlpha),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: toggle,
-              borderRadius: BorderRadius.circular(32),
-              child: AnimatedBuilder(
-                animation: _rotateAnim,
-                builder: (context, child) => Transform.rotate(
-                  angle: _rotateAnim.value * 2 * 3.14159265,
-                  child: child,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: isLight ? 0.45 : 0.25),
+                width: 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryGold.withValues(alpha: shadowAlpha),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
                 ),
-                child: const Icon(
-                  Icons.add,
-                  color: AppColors.deepBlue,
-                  size: 32,
-                ),
+              ],
+            ),
+            child: AnimatedBuilder(
+              animation: _rotateAnim,
+              builder: (context, child) => Transform.rotate(
+                angle: _rotateAnim.value * 2 * 3.14159265,
+                child: child,
+              ),
+              child: const Icon(
+                Icons.add,
+                color: AppColors.deepBlue,
+                size: 32,
               ),
             ),
           ),
@@ -176,8 +183,8 @@ class DebtSpeedDialFabState extends ConsumerState<DebtSpeedDialFab>
     required bool isLight,
     required double staggerDelay,
   }) {
-    final double fabAlpha = isLight ? 0.85 : 0.65;
-    final double shadowAlpha = isLight ? 0.25 : 0.35;
+    final double fabAlpha = isLight ? 0.92 : 0.85;
+    final double shadowAlpha = isLight ? 0.25 : 0.38;
 
     return AnimatedBuilder(
       animation: _expandAnim,
@@ -186,59 +193,71 @@ class DebtSpeedDialFabState extends ConsumerState<DebtSpeedDialFab>
         final localT = rangeSize > 0
             ? ((_expandAnim.value - staggerDelay) / rangeSize).clamp(0.0, 1.0)
             : _expandAnim.value;
-        final translateY = (1.0 - localT) * 14.0;
+        final translateY = (1.0 - localT) * 16.0;
+        final scale = 0.84 + (0.16 * localT);
 
         return Transform.translate(
           offset: Offset(0, translateY),
-          child: Opacity(
-            opacity: localT,
-            child: IgnorePointer(
-              ignoring: !_isOpen,
-              child: child,
+          child: Transform.scale(
+            scale: scale,
+            alignment: Alignment.centerRight,
+            child: Opacity(
+              opacity: localT,
+              child: IgnorePointer(
+                ignoring: !_isOpen,
+                child: child,
+              ),
             ),
           ),
         );
       },
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Label pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: isLight
-                  ? Colors.white.withValues(alpha: 0.92)
-                  : Colors.black.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: isLight
-                    ? Colors.black.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.14),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+      child: PressableScale(
+        pressedScale: 0.94,
+        haptic: PressHaptic.medium,
+        onTap: () => _handleOptionTap(index),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isLight
+                        ? Colors.white.withValues(alpha: 0.92)
+                        : const Color(0xFF141B2D).withValues(alpha: 0.84),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isLight
+                          ? Colors.black.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.16),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    option.label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isLight
+                          ? AppColors.textPrimaryLight
+                          : AppColors.textPrimary,
+                    ),
+                  ),
                 ),
-              ],
-            ),
-            child: Text(
-              option.label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isLight
-                    ? AppColors.textPrimaryLight
-                    : AppColors.textPrimary,
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          // Mini circular button
-          GestureDetector(
-            onTap: () => _handleOptionTap(index),
-            child: Container(
+            const SizedBox(width: 10),
+            Container(
               width: 46,
               height: 46,
               decoration: BoxDecoration(
@@ -254,12 +273,12 @@ class DebtSpeedDialFabState extends ConsumerState<DebtSpeedDialFab>
                 boxShadow: [
                   BoxShadow(
                     color: option.color.withValues(alpha: shadowAlpha),
-                    blurRadius: 10,
+                    blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
                 ],
                 border: Border.all(
-                  color: option.color.withValues(alpha: 0.3),
+                  color: Colors.white.withValues(alpha: 0.28),
                   width: 1,
                 ),
               ),
@@ -269,8 +288,8 @@ class DebtSpeedDialFabState extends ConsumerState<DebtSpeedDialFab>
                 size: 22,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -18,6 +18,7 @@ import '../../../../core/providers/nav_providers.dart';
 
 // import '../../../../shared/widgets/glass_item.dart'; // Removed
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/glass_input.dart';
 
@@ -44,6 +45,10 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
   late TextEditingController _searchController;
   final ScrollController _scrollController = ScrollController();
   bool _filterExpanded = false;
+
+  /// +1 when the user moved to a later month, -1 for an earlier one; drives
+  /// the direction of the month label / list transitions.
+  int _monthDirection = 1;
   bool _hasSearchText = false;
 
   // --- Coach-mark tour keys (widgets owned by this screen) ---
@@ -282,6 +287,15 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
   }
 
   void _changeMonth(DateTime newMonth) {
+    final current = ref.read(selectedMonthProvider);
+    if (newMonth != current) {
+      _monthDirection = newMonth.isAfter(current) ? 1 : -1;
+    }
+    // Start the incoming month from the top. Done before the limit reset so
+    // the scroll listener's "load more" bump is overwritten below.
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      _scrollController.jumpTo(0);
+    }
     ref.read(selectedMonthProvider.notifier).state = newMonth;
     ref.read(dateFromFilterProvider.notifier).state = null;
     ref.read(dateToFilterProvider.notifier).state = null;
@@ -360,6 +374,7 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
     final grouped0 = ref.watch(groupedTransactionsProvider);
     final sortedDates0 = ref.watch(sortedTransactionDatesProvider);
     final hasCustomRange = ref.watch(dateFromFilterProvider) != null || ref.watch(dateToFilterProvider) != null;
+    final rangeKey = (ref.watch(dateFromFilterProvider), ref.watch(dateToFilterProvider));
     final latestTxDate = ref.watch(latestTransactionDateProvider).valueOrNull;
     final latestTxMonth = latestTxDate != null
         ? DateTime(latestTxDate.year, latestTxDate.month, 1)
@@ -509,10 +524,11 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(
-                                hasCustomRange
+                              _MonthLabel(
+                                label: hasCustomRange
                                     ? trans.txnCustomRange
                                     : DateFormat('MMMM yyyy').format(selectedMonth),
+                                direction: _monthDirection,
                                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   color: hasCustomRange
                                       ? AppColors.primaryGold
@@ -605,9 +621,14 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        Icon(
-                          _filterExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                          color: isLight ? AppColors.textPrimaryLight : Colors.white,
+                        AnimatedRotation(
+                          turns: _filterExpanded ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            Icons.keyboard_arrow_down,
+                            color: isLight ? AppColors.textPrimaryLight : Colors.white,
+                          ),
                         ),
                         if (currentTypeFilter != null || _searchController.text.isNotEmpty)
                           Container(
@@ -628,6 +649,13 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
                   ),
                 ),
 
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                 if (_filterExpanded) ...[
                   // Search Bar
                   Padding(
@@ -690,13 +718,20 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
                   ),
                 ] else
                   const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
 
                 // List
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onHorizontalDragEnd: _onHorizontalSwipe,
-                    child: Builder(
+                    child: _MonthSwitcher(
+                      monthKey: (selectedMonth, rangeKey),
+                      direction: _monthDirection,
+                      isLoading: filteredHelper.isLoading,
+                      child: Builder(
                       builder: (context) {
                       // Full spinner only on initial load (no data yet)
                       if (filteredHelper.isLoading && !filteredHelper.hasValue) {
@@ -854,12 +889,13 @@ class _TransactionsHistoryScreenState extends ConsumerState<TransactionsHistoryS
                                 transaction: ct.transaction,
                                 category: categoryMap[ct.transaction.categoryId],
                                 account: accountMap[ct.transaction.accountId],
+                                enableQuickActions: true,
                               )),
                             ],
                           );
                         },
                       );
-                    }),
+                    })),
                   ),
                 ),
               ],
@@ -930,9 +966,13 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLight = AppThemeProvider.isLightMode(context);
-    return GestureDetector(
+    return PressableScale(
+      pressedScale: 0.93,
+      haptic: isSelected ? PressHaptic.none : PressHaptic.selection,
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primaryGold : AppColors.glassBackground,
@@ -945,7 +985,7 @@ class _FilterChip extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: Theme.of(context).textTheme.labelMedium!.copyWith( // Fixed
+          style: Theme.of(context).textTheme.labelMedium!.copyWith(
             color: isSelected ? Colors.black : (isLight ? AppColors.textPrimaryLight : Colors.white),
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
@@ -1010,6 +1050,159 @@ class _AnimatedArrowState extends State<_AnimatedArrow>
         size: 32,
         color: AppColors.primaryGold,
       ),
+    );
+  }
+}
+
+/// Month title that slides in from the direction the user is navigating.
+class _MonthLabel extends StatelessWidget {
+  final String label;
+  final int direction;
+  final TextStyle? style;
+
+  const _MonthLabel({
+    required this.label,
+    required this.direction,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final incomingKey = ValueKey<String>(label);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final isIncoming = child.key == incomingKey;
+        // The outgoing child runs its animation in reverse, so it leaves
+        // towards the opposite side the incoming one arrives from.
+        final dx = (isIncoming ? 1 : -1) * direction * 0.35;
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(dx, 0),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: Text(label, key: incomingKey, style: style),
+    );
+  }
+}
+
+enum _MonthPhase { idle, exiting, entering }
+
+/// Dims and nudges the list out when the visible month changes, then brings
+/// the new month's list in from the side the user navigated towards once its
+/// data has arrived.
+///
+/// The child subtree keeps a constant position in the tree so its scroll
+/// state is never torn down by the transition.
+class _MonthSwitcher extends StatefulWidget {
+  final Object monthKey;
+  final int direction;
+  final bool isLoading;
+  final Widget child;
+
+  const _MonthSwitcher({
+    required this.monthKey,
+    required this.direction,
+    required this.isLoading,
+    required this.child,
+  });
+
+  @override
+  State<_MonthSwitcher> createState() => _MonthSwitcherState();
+}
+
+class _MonthSwitcherState extends State<_MonthSwitcher>
+    with TickerProviderStateMixin {
+  static const double _dimmedOpacity = 0.25;
+
+  late final AnimationController _exit;
+  late final AnimationController _enter;
+  _MonthPhase _phase = _MonthPhase.idle;
+  int _dir = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _exit = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 140),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _maybeEnter();
+      });
+    _enter = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _phase = _MonthPhase.idle);
+        }
+      });
+  }
+
+  @override
+  void didUpdateWidget(covariant _MonthSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.monthKey != widget.monthKey) {
+      if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
+      _dir = widget.direction;
+      _phase = _MonthPhase.exiting;
+      _enter.value = 0;
+      _exit.forward(from: 0);
+    } else if (oldWidget.isLoading && !widget.isLoading) {
+      _maybeEnter();
+    }
+  }
+
+  void _maybeEnter() {
+    if (!mounted) return;
+    if (_phase == _MonthPhase.exiting &&
+        _exit.status == AnimationStatus.completed &&
+        !widget.isLoading) {
+      setState(() => _phase = _MonthPhase.entering);
+      _enter.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _exit.dispose();
+    _enter.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_exit, _enter]),
+      child: widget.child,
+      builder: (context, child) {
+        var opacity = 1.0;
+        var dx = 0.0;
+        switch (_phase) {
+          case _MonthPhase.idle:
+            break;
+          case _MonthPhase.exiting:
+            final t = Curves.easeIn.transform(_exit.value);
+            opacity = 1.0 - (1.0 - _dimmedOpacity) * t;
+            dx = -_dir * 0.04 * t;
+          case _MonthPhase.entering:
+            final t = Curves.easeOutCubic.transform(_enter.value);
+            opacity = _dimmedOpacity + (1.0 - _dimmedOpacity) * t;
+            dx = _dir * 0.05 * (1.0 - t);
+        }
+        return FractionalTranslation(
+          translation: Offset(dx, 0),
+          child: Opacity(opacity: opacity, child: child),
+        );
+      },
     );
   }
 }

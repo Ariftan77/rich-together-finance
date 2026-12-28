@@ -8,6 +8,7 @@ import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/utils/formatters.dart';
@@ -426,15 +427,14 @@ class _DebtPaymentViewScreenState extends ConsumerState<DebtPaymentViewScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          GestureDetector(
+                          GlassCard(
                             onTap: () => Navigator.push(
                               context,
-                              MaterialPageRoute(
+                              AppRoutes.modal(
                                 builder: (_) => DebtEntryScreen(debt: _debt!),
                               ),
                             ),
-                            child: GlassCard(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                               borderRadius: 12,
                               child: Row(
                                 children: [
@@ -457,7 +457,6 @@ class _DebtPaymentViewScreenState extends ConsumerState<DebtPaymentViewScreen> {
                                 ],
                               ),
                             ),
-                          ),
                           const SizedBox(height: 16),
                         ],
 

@@ -15,12 +15,15 @@ import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../core/models/enums.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/theme/colors.dart';
 
 import '../../../../shared/theme/app_theme_mode.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
+import '../../../../shared/widgets/animated_money_text.dart';
 import '../../../../shared/widgets/category_icon_widget.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../budget/presentation/providers/budget_provider.dart';
 import '../../../budget/presentation/screens/budget_entry_screen.dart';
@@ -202,9 +205,14 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Icon(
-                      isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                      color: isLight ? AppColors.textPrimaryLight : Colors.white,
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        Icons.keyboard_arrow_down,
+                        color: isLight ? AppColors.textPrimaryLight : Colors.white,
+                      ),
                     ),
                     if (selectedCurrencies.isNotEmpty || selectedPeriods.isNotEmpty)
                       Container(
@@ -219,6 +227,13 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                   ],
                 ),
               ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
               if (isExpanded) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -275,6 +290,9 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                 ),
                 const SizedBox(height: 8),
               ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -444,18 +462,13 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
           ),
         ),
 
-        // Thin progress line (always visible, collapsed or expanded)
+        // Thin animated progress line (always visible, collapsed or expanded)
         if (summary != null)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(
-              value: summaryProgress.clamp(0.0, 1.0),
-              backgroundColor: isLight
-                  ? Colors.black.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.1),
-              color: progressColor,
-              minHeight: 3,
-            ),
+          AnimatedProgressBar(
+            value: summaryProgress.clamp(0.0, 1.0),
+            color: progressColor,
+            minHeight: 3,
+            borderRadius: 2,
           ),
 
         // ── Expanded content ──
@@ -532,16 +545,11 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
             ],
           ),
           const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: summary.progress.clamp(0.0, 1.0),
-              backgroundColor: isLight
-                  ? Colors.black.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.1),
-              color: progressColor,
-              minHeight: 6,
-            ),
+          AnimatedProgressBar(
+            value: summary.progress.clamp(0.0, 1.0),
+            color: progressColor,
+            minHeight: 6,
+            borderRadius: 3,
           ),
           const SizedBox(height: 8),
           Row(
@@ -610,11 +618,11 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10.0),
-      child: GestureDetector(
+      child: GlassCard(
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
+            AppRoutes.modal(
               builder: (context) =>
                   BudgetEntryScreen(budgetWithSpending: item),
             ),
@@ -623,9 +631,8 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
         onLongPress: item.linkedCategoryCount > 1
             ? () => _showBudgetCategoryBreakdownDialog(item, trans, showDecimal)
             : null,
-        child: GlassCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+        padding: const EdgeInsets.all(16),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -692,16 +699,11 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                 ],
               ),
               const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: item.progress.clamp(0.0, 1.0),
-                  backgroundColor: isLight
-                      ? Colors.black.withValues(alpha: 0.08)
-                      : Colors.white.withValues(alpha: 0.1),
-                  color: progressColor,
-                  minHeight: 8,
-                ),
+              AnimatedProgressBar(
+                value: item.progress.clamp(0.0, 1.0),
+                color: progressColor,
+                minHeight: 8,
+                borderRadius: 4,
               ),
               const SizedBox(height: 8),
               Row(
@@ -717,10 +719,9 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                       color: isLight ? const Color(0xFF64748B) : const Color(0xB3FFFFFF),
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -1203,16 +1204,11 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
 
         // Thin progress line (always visible)
         if (isSingleCurrency)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(
-              value: totalProgress.clamp(0.0, 1.0),
-              backgroundColor: isLight
-                  ? Colors.black.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.1),
-              color: typeColor,
-              minHeight: 3,
-            ),
+          AnimatedProgressBar(
+            value: totalProgress.clamp(0.0, 1.0),
+            color: typeColor,
+            minHeight: 3,
+            borderRadius: 2,
           ),
 
         // Expanded content
@@ -1311,16 +1307,11 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
           ),
           if (isSingle && total != null) ...[
             const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: progress.clamp(0.0, 1.0),
-                backgroundColor: isLight
-                    ? Colors.black.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.1),
-                color: typeColor,
-                minHeight: 5,
-              ),
+            AnimatedProgressBar(
+              value: progress.clamp(0.0, 1.0),
+              color: typeColor,
+              minHeight: 5,
+              borderRadius: 3,
             ),
             const SizedBox(height: 6),
             Row(
@@ -1445,18 +1436,17 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: GestureDetector(
+      child: GlassCard(
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
+            AppRoutes.modal(
                 builder: (context) => GoalEntryScreen(goal: item.goal)),
           );
         },
         onLongPress: () => _showGoalAccountsBreakdown(context, item),
-        child: GlassCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+        padding: const EdgeInsets.all(16),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -1557,16 +1547,11 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
                 ],
               ),
               const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  backgroundColor: isLight
-                      ? Colors.black.withValues(alpha: 0.08)
-                      : Colors.white.withValues(alpha: 0.1),
-                  color: progressColor,
-                  minHeight: 8,
-                ),
+              AnimatedProgressBar(
+                value: progress,
+                color: progressColor,
+                minHeight: 8,
+                borderRadius: 4,
               ),
               const SizedBox(height: 8),
               Row(
@@ -1596,8 +1581,7 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildDebtCard(Debt debt) {
@@ -1615,17 +1599,16 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: GestureDetector(
+      child: GlassCard(
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
+            AppRoutes.modal(
                 builder: (context) => DebtEntryScreen(debt: debt)),
           );
         },
-        child: GlassCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+        padding: const EdgeInsets.all(16),
+        child: Column(
             children: [
               Row(
                 children: [
@@ -1698,16 +1681,11 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
               ),
               if (debt.paidAmount > 0) ...[
                 const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progress.clamp(0.0, 1.0),
-                    backgroundColor: isLight
-                        ? Colors.black.withValues(alpha: 0.08)
-                        : Colors.white.withValues(alpha: 0.1),
-                    color: typeColor,
-                    minHeight: 6,
-                  ),
+                AnimatedProgressBar(
+                  value: progress.clamp(0.0, 1.0),
+                  color: typeColor,
+                  minHeight: 6,
+                  borderRadius: 4,
                 ),
                 const SizedBox(height: 4),
                 Row(
@@ -1737,8 +1715,7 @@ class _WealthScreenState extends ConsumerState<WealthScreen>
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildSettleButton(Debt debt) {
@@ -3046,9 +3023,13 @@ class _FilterChip extends StatelessWidget {
     final themeMode = AppThemeProvider.of(context);
     final isLight = themeMode == AppThemeMode.light || (themeMode == AppThemeMode.system && MediaQuery.platformBrightnessOf(context) == Brightness.light);
 
-    return GestureDetector(
+    return PressableScale(
+      pressedScale: 0.93,
+      haptic: isSelected ? PressHaptic.none : PressHaptic.selection,
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primaryGold : AppColors.glassBackground,

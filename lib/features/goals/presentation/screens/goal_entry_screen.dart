@@ -15,6 +15,7 @@ import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../shared/widgets/glass_input.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/sticky_action_bar.dart';
 import '../../../../shared/widgets/currency_picker_field.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/calculator_bottom_sheet.dart';
@@ -225,6 +226,15 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
         Scaffold(
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: true,
+          bottomNavigationBar: StickyActionBar(
+            child: GlassButton(
+              text: ref.watch(translationsProvider).save,
+              isFullWidth: true,
+              size: GlassButtonSize.large,
+              onPressed: () => _saveGoal(),
+              isLoading: _isLoading,
+            ),
+          ),
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
@@ -409,16 +419,7 @@ class _GoalEntryScreenState extends ConsumerState<GoalEntryScreen> {
                         onChanged: (ids) =>
                             setState(() => _linkedInvestmentIds = ids),
                       ),
-                    const SizedBox(height: 32),
-
-                    // Save Button
-                    GlassButton(
-                      text: ref.watch(translationsProvider).save,
-                      isFullWidth: true,
-                      size: GlassButtonSize.large,
-                      onPressed: () => _saveGoal(),
-                      isLoading: _isLoading,
-                    ),
+                    const SizedBox(height: 16),
 
                     // Delete Button (edit mode)
                     if (widget.goal != null) ...[

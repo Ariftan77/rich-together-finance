@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme_mode.dart';
 import '../theme/colors.dart';
 import '../theme/theme_provider_widget.dart';
+import 'pressable_scale.dart';
 
-/// A glass-styled segmented control for selecting between multiple options
+/// A glass-styled segmented control with a smoothly gliding thumb indicator.
 class GlassSegmentedControl<T> extends StatelessWidget {
   final T value;
   final List<T> options;
   final List<String> labels;
   final ValueChanged<T> onChanged;
-  final T? highlightValue; // Value to highlight with gold color
+  final T? highlightValue; // Retained for backward compatibility
+  final Color Function(T option)? accentColorBuilder;
 
   const GlassSegmentedControl({
     super.key,
@@ -18,7 +20,11 @@ class GlassSegmentedControl<T> extends StatelessWidget {
     required this.labels,
     required this.onChanged,
     this.highlightValue,
-  }) : assert(options.length == labels.length, 'Options and labels must have the same length');
+    this.accentColorBuilder,
+  }) : assert(options.length == labels.length,
+            'Options and labels must have the same length');
+
+  static const Cubic _glideCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
   @override
   Widget build(BuildContext context) {
@@ -27,23 +33,27 @@ class GlassSegmentedControl<T> extends StatelessWidget {
         (themeMode == AppThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.light);
 
-    // Container background
     final Color containerBg = isLight
         ? Colors.black.withValues(alpha: 0.04)
         : AppColors.glassBackground;
 
-    // Container border
     final Color containerBorder = isLight
         ? Colors.black.withValues(alpha: 0.1)
         : Colors.white.withValues(alpha: 0.1);
 
-    // Unselected label color
     final Color unselectedColor = isLight
-        ? const Color(0xFF94A3B8)
-        : Colors.white.withValues(alpha: 0.4);
+        ? const Color(0xFF64748B)
+        : Colors.white.withValues(alpha: 0.5);
 
-    // Selected segment highlight alpha
-    final double selectedAlpha = isLight ? 0.15 : 0.2;
+    final int selectedIndex = options.indexOf(value).clamp(0, options.length - 1);
+    final Color activeAccent = accentColorBuilder?.call(value) ??
+        (isLight ? AppColors.primaryGoldTextLight : AppColors.primaryGold);
+    final Color activeFillBase =
+        accentColorBuilder?.call(value) ?? AppColors.primaryGold;
+
+    final double alignX = options.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * selectedIndex / (options.length - 1));
 
     return Container(
       padding: const EdgeInsets.all(3),
@@ -52,40 +62,71 @@ class GlassSegmentedControl<T> extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: containerBorder),
       ),
-      child: Row(
-        children: List.generate(options.length, (index) {
-          final option = options[index];
-          final label = labels[index];
-          final isSelected = value == option;
-
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onChanged(option),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.primaryGold.withValues(alpha: selectedAlpha)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: isSelected
-                        ? AppColors.primaryGold
-                        : unselectedColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+      child: Stack(
+        children: [
+          // Gliding pill thumb
+          if (options.isNotEmpty)
+            Positioned.fill(
+              child: AnimatedAlign(
+                alignment: Alignment(alignX, 0.0),
+                duration: const Duration(milliseconds: 250),
+                curve: _glideCurve,
+                child: FractionallySizedBox(
+                  widthFactor: 1.0 / options.length,
+                  heightFactor: 1.0,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    decoration: BoxDecoration(
+                      color: activeFillBase.withValues(
+                          alpha: isLight ? 0.16 : 0.22),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: activeFillBase.withValues(
+                            alpha: isLight ? 0.30 : 0.35),
+                        width: 1.0,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          );
-        }),
+
+          // Segment labels
+          Row(
+            children: List.generate(options.length, (index) {
+              final option = options[index];
+              final label = labels[index];
+              final isSelected = value == option;
+
+              return Expanded(
+                child: PressableScale(
+                  pressedScale: 0.95,
+                  haptic:
+                      isSelected ? PressHaptic.none : PressHaptic.selection,
+                  onTap: () => onChanged(option),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 200),
+                      style: TextStyle(
+                        color: isSelected ? activeAccent : unselectedColor,
+                        fontSize: 13,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
       ),
     );
   }

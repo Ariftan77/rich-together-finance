@@ -4,6 +4,7 @@ import '../../core/providers/profile_provider.dart';
 import '../theme/app_theme_mode.dart';
 import '../theme/colors.dart';
 import '../theme/theme_provider_widget.dart';
+import 'pressable_scale.dart';
 
 class GlassCard extends ConsumerWidget {
   final Widget child;
@@ -16,6 +17,8 @@ class GlassCard extends ConsumerWidget {
   final Color? borderColor;
   final Gradient? borderGradient;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final PressHaptic pressHaptic;
 
   const GlassCard({
     super.key,
@@ -29,6 +32,8 @@ class GlassCard extends ConsumerWidget {
     this.borderColor,
     this.borderGradient,
     this.onTap,
+    this.onLongPress,
+    this.pressHaptic = PressHaptic.light,
   });
 
   @override
@@ -81,9 +86,15 @@ class GlassCard extends ConsumerWidget {
       child: child,
     );
 
-    // Only pay the GestureDetector overhead when there is an actual callback.
-    if (onTap != null) {
-      return GestureDetector(onTap: onTap, child: container);
+    // Only pay the press-animation overhead when interactive callbacks exist.
+    if (onTap != null || onLongPress != null) {
+      return PressableScale(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        pressedScale: 0.98,
+        haptic: pressHaptic,
+        child: container,
+      );
     }
     return container;
   }

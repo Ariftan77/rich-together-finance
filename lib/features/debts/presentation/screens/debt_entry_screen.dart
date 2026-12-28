@@ -17,6 +17,7 @@ import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../shared/widgets/glass_input.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/sticky_action_bar.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/calculator_bottom_sheet.dart';
 import '../../../transactions/presentation/widgets/account_selector.dart';
@@ -382,6 +383,15 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
         Scaffold(
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: true,
+          bottomNavigationBar: StickyActionBar(
+            child: GlassButton(
+              text: trans.save,
+              isFullWidth: true,
+              size: GlassButtonSize.large,
+              onPressed: () => _saveDebt(),
+              isLoading: _isLoading,
+            ),
+          ),
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
@@ -1055,16 +1065,7 @@ class _DebtEntryScreenState extends ConsumerState<DebtEntryScreen> {
                       prefixIcon: Icons.note_outlined,
                       maxLines: 2,
                     ),
-                    const SizedBox(height: 32),
-
-                    // Save Button
-                    GlassButton(
-                      text: trans.save,
-                      isFullWidth: true,
-                      size: GlassButtonSize.large,
-                      onPressed: () => _saveDebt(),
-                      isLoading: _isLoading,
-                    ),
+                    const SizedBox(height: 16),
 
                     // Delete Button (edit mode)
                     if (widget.debt != null) ...[

@@ -1,43 +1,17 @@
 import 'package:flutter/material.dart';
+import 'app_page_transitions.dart';
 import 'colors.dart';
 import 'typography.dart';
-
-class _SlidePageTransitionsBuilder extends PageTransitionsBuilder {
-  const _SlidePageTransitionsBuilder();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    final curvedAnimation = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: const Offset(1.0, 0.0),
-        end: Offset.zero,
-      ).animate(curvedAnimation),
-      child: child,
-    );
-  }
-}
 
 class AppTheme {
   static const _pageTransitionsTheme = PageTransitionsTheme(
     builders: {
-      TargetPlatform.android: _SlidePageTransitionsBuilder(),
-      TargetPlatform.fuchsia: _SlidePageTransitionsBuilder(),
-      TargetPlatform.linux: _SlidePageTransitionsBuilder(),
-      TargetPlatform.windows: _SlidePageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.android: AppPageTransitionsBuilder(),
+      TargetPlatform.fuchsia: AppPageTransitionsBuilder(),
+      TargetPlatform.linux: AppPageTransitionsBuilder(),
+      TargetPlatform.windows: AppPageTransitionsBuilder(),
+      TargetPlatform.iOS: AppPageTransitionsBuilder(useCupertinoForPush: true),
+      TargetPlatform.macOS: AppPageTransitionsBuilder(useCupertinoForPush: true),
     },
   );
   static ThemeData get darkTheme {

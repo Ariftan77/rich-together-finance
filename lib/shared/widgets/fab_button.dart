@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme_mode.dart';
 import '../theme/colors.dart';
 import '../theme/theme_provider_widget.dart';
+import 'pressable_scale.dart';
 
 class FabButton extends StatelessWidget {
   final VoidCallback onPressed;
@@ -20,42 +21,42 @@ class FabButton extends StatelessWidget {
         (themeMode == AppThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.light);
 
-    // Bake opacity directly into gradient colors to avoid Opacity compositing layer.
-    // Light mode uses a slightly reduced opacity; default+dark use their own values.
-    final double fabAlpha = isLight ? 0.75 : 0.5;
-    final double shadowAlpha = isLight ? 0.25 : 0.4;
+    final double fabAlpha = isLight ? 0.92 : 0.88;
+    final double shadowAlpha = isLight ? 0.28 : 0.42;
 
-    return Container(
-      width: 64,
-      height: 64,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.primaryGold.withValues(alpha: fabAlpha),
-            AppColors.primaryGoldAccent.withValues(alpha: fabAlpha),
+    return PressableScale(
+      pressedScale: 0.91,
+      haptic: PressHaptic.light,
+      onTap: onPressed,
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              AppColors.primaryGold.withValues(alpha: fabAlpha),
+              AppColors.primaryGoldAccent.withValues(alpha: fabAlpha),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: isLight ? 0.45 : 0.25),
+            width: 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primaryGold.withValues(alpha: shadowAlpha),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
           ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
         ),
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryGold.withValues(alpha: shadowAlpha),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(32),
-          child: Icon(
-            icon,
-            color: AppColors.deepBlue,
-            size: 32,
-          ),
+        child: Icon(
+          icon,
+          color: AppColors.deepBlue,
+          size: 30,
         ),
       ),
     );

@@ -4,6 +4,7 @@ import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/theme/colors.dart';
 
 import '../../../../shared/utils/formatters.dart';
@@ -91,7 +92,7 @@ class BudgetScreen extends ConsumerWidget {
                           onTap: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(
+                              AppRoutes.modal(
                                 builder: (context) => BudgetEntryScreen(
                                     budgetWithSpending: item),
                               ),

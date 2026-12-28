@@ -1,3 +1,4 @@
+import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_translations.dart';
@@ -6,7 +7,9 @@ import '../../../../shared/theme/app_theme_mode.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
 
+import '../../../../shared/widgets/animated_money_text.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/glass_shimmer.dart';
 import '../providers/dashboard_providers.dart';
 import '../../../achievements/providers/achievement_provider.dart';
 import '../../../achievements/widgets/share_achievement_card.dart';
@@ -100,13 +103,21 @@ class _FinancialHealthCardState extends ConsumerState<FinancialHealthCard> {
               // ── Header row: score + grade badge + label + info + expand ──
               Row(
                 children: [
-                  // Score number
-                  Text(
-                    '$scoreInt',
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      color: gradeColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 48,
+                  // Animated score number
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: scoreInt.toDouble()),
+                    duration: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 520),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, val, _) => Text(
+                      '${val.round()}',
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        color: gradeColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 48,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -158,29 +169,30 @@ class _FinancialHealthCardState extends ConsumerState<FinancialHealthCard> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: subtextColor,
-                    size: 20,
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0.0,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: Icon(
+                      Icons.keyboard_arrow_down,
+                      color: subtextColor,
+                      size: 20,
+                    ),
                   ),
                 ],
               ),
 
               const SizedBox(height: 12),
 
-              // ── Full-width progress bar ──
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: (health.score / 100).clamp(0.0, 1.0),
-                  minHeight: 6,
-                  backgroundColor: isLight
-                      ? Colors.black.withValues(alpha: 0.1)
-                      : Colors.white.withValues(alpha: 0.12),
-                  valueColor: AlwaysStoppedAnimation<Color>(gradeColor),
-                ),
+              // ── Full-width animated progress bar ──
+              AnimatedProgressBar(
+                value: (health.score / 100).clamp(0.0, 1.0),
+                minHeight: 6,
+                borderRadius: 4,
+                color: gradeColor,
+                backgroundColor: isLight
+                    ? Colors.black.withValues(alpha: 0.1)
+                    : Colors.white.withValues(alpha: 0.12),
               ),
 
               if (!_expanded)
@@ -245,24 +257,29 @@ class _FinancialHealthCardState extends ConsumerState<FinancialHealthCard> {
           ),
         );
       },
-      loading: () => GlassCard(
-        padding: const EdgeInsets.all(16),
-        child: Row(
+      loading: () => const GlassCard(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.primaryGold,
-              ),
+            Row(
+              children: [
+                GlassShimmerBox(width: 56, height: 44, borderRadius: 10),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GlassShimmerBox(width: 140, height: 14, borderRadius: 6),
+                      SizedBox(height: 8),
+                      GlassShimmerBox(width: 90, height: 12, borderRadius: 6),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Text(
-              trans.loading,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: subtextColor),
-            ),
+            SizedBox(height: 14),
+            GlassShimmerBox(width: double.infinity, height: 6, borderRadius: 4),
           ],
         ),
       ),
@@ -315,16 +332,14 @@ class _ComponentRow extends StatelessWidget {
         const SizedBox(width: 8),
         SizedBox(
           width: 80,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: (score / 100).clamp(0.0, 1.0),
-              minHeight: 5,
-              backgroundColor: isLight
-                  ? Colors.black.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.1),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
+          child: AnimatedProgressBar(
+            value: (score / 100).clamp(0.0, 1.0),
+            minHeight: 5,
+            borderRadius: 3,
+            color: color,
+            backgroundColor: isLight
+                ? Colors.black.withValues(alpha: 0.08)
+                : Colors.white.withValues(alpha: 0.1),
           ),
         ),
         const SizedBox(width: 8),

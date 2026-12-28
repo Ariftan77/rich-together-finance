@@ -1,24 +1,31 @@
 import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 import '../../../../shared/utils/color_utils.dart';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/database/database.dart';
 import '../../../../core/providers/database_providers.dart';
 import '../../../../core/providers/profile_provider.dart';
 import '../../../../core/models/enums.dart';
 import '../../../../core/services/analytics_service.dart';
+import '../../../../shared/theme/app_page_transitions.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/theme/app_theme_mode.dart';
 import '../../../../shared/theme/theme_provider_widget.dart';
 import '../../../../shared/widgets/glass_segmented_control.dart';
+import '../../../../shared/widgets/pressable_scale.dart';
+import '../../../../shared/widgets/sticky_action_bar.dart';
 
 import '../../../../shared/utils/formatters.dart';
 
 import '../../../../shared/widgets/calculator_bottom_sheet.dart';
 import '../widgets/category_selector.dart';
+import '../providers/highlight_provider.dart';
 import '../widgets/add_category_dialog.dart';
 import '../../../../core/providers/locale_provider.dart';
 import '../../../../core/services/recurring_service.dart';
@@ -102,6 +109,11 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
   // Track if auto-select has been applied (only once per title)
   bool _autoSelectApplied = false;
 
+  // Optional Transfer Fee ("Biaya Transfer") — only for new transfers
+  double _transferFee = 0.0;
+  int? _transferFeeCategoryId;
+  bool _transferFeePrefLoaded = false;
+
   static const _typeOptions = [
     TransactionType.income,
     TransactionType.expense,
@@ -145,6 +157,13 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
 
     // Filter bubbles as user types
     _titleController.addListener(_onTitleChanged);
+
+    // Load remembered transfer fee category (new transactions only)
+    if (widget.transactionId == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadTransferFeeCategory();
+      });
+    }
 
     // Listen for title field focus loss to auto-select account/category (new only)
     if (widget.transactionId == null) {
@@ -196,6 +215,305 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
           });
         }
       });
+    }
+  }
+
+  String _transferFeePrefsKey(int? profileId) =>
+      'transfer_fee_category_id_${profileId ?? 'default'}';
+
+  Future<void> _loadTransferFeeCategory() async {
+    if (_transferFeePrefLoaded) return;
+    _transferFeePrefLoaded = true;
+    try {
+      final profileId = ref.read(activeProfileIdProvider);
+      final prefs = await SharedPreferences.getInstance();
+      final savedId = prefs.getInt(_transferFeePrefsKey(profileId));
+      final categories = ref.read(categoriesStreamProvider).valueOrNull ??
+          await ref.read(categoryDaoProvider).getCategoriesByType(CategoryType.expense);
+      final expenseCats = categories
+          .where((c) => c.type == CategoryType.expense && (profileId == null || c.profileId == profileId))
+          .toList();
+
+      int? chosenId;
+      if (savedId != null && expenseCats.any((c) => c.id == savedId)) {
+        chosenId = savedId;
+      } else {
+        final adminBank = _findAdminBankCategory(expenseCats);
+        chosenId = adminBank?.id;
+      }
+      if (mounted && chosenId != null && _transferFeeCategoryId == null) {
+        setState(() => _transferFeeCategoryId = chosenId);
+      }
+    } catch (_) {}
+  }
+
+  Category? _findAdminBankCategory(List<Category> expenseCats) {
+    for (final c in expenseCats) {
+      if (c.name.trim().toLowerCase() == 'admin bank') return c;
+    }
+    for (final c in expenseCats) {
+      final n = c.name.trim().toLowerCase();
+      if (n.contains('admin') && n.contains('bank')) return c;
+    }
+    return null;
+  }
+
+  Future<void> _persistTransferFeeCategory(int? profileId, int categoryId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_transferFeePrefsKey(profileId), categoryId);
+    } catch (_) {}
+  }
+
+  Future<int> _resolveOrCreateTransferFeeCategory(int profileId) async {
+    final dao = ref.read(categoryDaoProvider);
+    final expenseCats = (await dao.getCategoriesByType(CategoryType.expense))
+        .where((c) => c.profileId == profileId)
+        .toList();
+
+    if (_transferFeeCategoryId != null &&
+        expenseCats.any((c) => c.id == _transferFeeCategoryId)) {
+      return _transferFeeCategoryId!;
+    }
+
+    final existing = _findAdminBankCategory(expenseCats);
+    if (existing != null) return existing.id;
+
+    return dao.createCategory(
+      CategoriesCompanion(
+        profileId: drift.Value(profileId),
+        name: const drift.Value('Admin Bank'),
+        type: const drift.Value(CategoryType.expense),
+        icon: const drift.Value('ph:bank'),
+        color: const drift.Value('#60A5FA'),
+        isSystem: const drift.Value(false),
+        sortOrder: const drift.Value(999),
+      ),
+    );
+  }
+
+  Widget _buildTransferFeeSection({
+    required BuildContext context,
+    required List<Account> accounts,
+    required List<Category> categories,
+    required bool isLight,
+  }) {
+    final trans = ref.watch(translationsProvider);
+    final showDecimal = ref.watch(showDecimalProvider);
+    final currency = _getCurrency(accounts);
+    final expenseCats =
+        categories.where((c) => c.type == CategoryType.expense).toList();
+    final selectedFeeCategory = _transferFeeCategoryId != null
+        ? expenseCats.where((c) => c.id == _transferFeeCategoryId).firstOrNull
+        : _findAdminBankCategory(expenseCats);
+
+    final fieldBg = isLight
+        ? Colors.black.withValues(alpha: 0.04)
+        : Colors.white.withValues(alpha: 0.05);
+    final fieldBorder = isLight
+        ? Colors.black.withValues(alpha: 0.12)
+        : Colors.white.withValues(alpha: 0.15);
+    final labelColor =
+        isLight ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.6);
+    final primaryText = isLight ? AppColors.textPrimaryLight : Colors.white;
+    final hintColor =
+        isLight ? const Color(0xFF94A3B8) : Colors.white.withValues(alpha: 0.4);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            trans.entryTransferFee.toUpperCase(),
+            style: TextStyle(
+              color: labelColor,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.2,
+            ),
+          ),
+        ),
+        GestureDetector(
+          onTap: () async {
+            FocusScope.of(context).unfocus();
+            final result = await CalculatorBottomSheet.show(
+              context,
+              initialValue: _transferFee > 0 ? _transferFee : null,
+              currency: currency,
+              showDecimal: showDecimal,
+            );
+            if (result != null && mounted) {
+              setState(() => _transferFee = result);
+            }
+          },
+          child: Container(
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: fieldBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _transferFee > 0
+                    ? AppColors.primaryGold.withValues(alpha: 0.5)
+                    : fieldBorder,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.receipt_long_outlined,
+                  color: AppColors.primaryGold.withValues(alpha: 0.8),
+                  size: 20,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _transferFee > 0
+                        ? '${currency.symbol} ${Formatters.formatCurrency(_transferFee, currency: currency, showDecimal: showDecimal)}'
+                        : trans.entryTransferFeeHint,
+                    style: TextStyle(
+                      color: _transferFee > 0 ? primaryText : hintColor,
+                      fontSize: 15,
+                      fontWeight:
+                          _transferFee > 0 ? FontWeight.w600 : FontWeight.normal,
+                    ),
+                  ),
+                ),
+                if (_transferFee > 0)
+                  GestureDetector(
+                    onTap: () => setState(() => _transferFee = 0.0),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(Icons.close, color: hintColor, size: 18),
+                    ),
+                  ),
+                Icon(
+                  Icons.calculate_outlined,
+                  color: AppColors.primaryGold.withValues(alpha: 0.55),
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_transferFee > 0) ...[
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              trans.entryTransferFeeCategory.toUpperCase(),
+              style: TextStyle(
+                color: labelColor,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.2,
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (modalContext) => Padding(
+                  padding: EdgeInsets.only(
+                    bottom: math.max(
+                      MediaQuery.of(modalContext).viewInsets.bottom,
+                      MediaQuery.of(modalContext).viewPadding.bottom,
+                    ),
+                  ),
+                  child: CategorySelector(
+                    categories: expenseCats,
+                    selectedCategoryId: selectedFeeCategory?.id,
+                    onCategorySelected: (id) {
+                      if (id == null) return;
+                      setState(() => _transferFeeCategoryId = id);
+                      final profileId = ref.read(activeProfileIdProvider);
+                      _persistTransferFeeCategory(profileId, id);
+                    },
+                    onAddNew: (searchText) async {
+                      final name = searchText.trim();
+                      final profileId = ref.read(activeProfileIdProvider);
+                      if (profileId == null || name.isEmpty) return;
+                      final newId = await ref.read(categoryDaoProvider).createCategory(
+                        CategoriesCompanion(
+                          profileId: drift.Value(profileId),
+                          name: drift.Value(name),
+                          type: const drift.Value(CategoryType.expense),
+                          icon: const drift.Value('📦'),
+                          color: const drift.Value('#BDC3C7'),
+                          isSystem: const drift.Value(false),
+                          sortOrder: const drift.Value(999),
+                        ),
+                      );
+                      if (!mounted) return;
+                      setState(() => _transferFeeCategoryId = newId);
+                      _persistTransferFeeCategory(profileId, newId);
+                    },
+                  ),
+                ),
+              );
+            },
+            child: Container(
+              height: 56,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: fieldBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: fieldBorder),
+              ),
+              child: Row(
+                children: [
+                  if (selectedFeeCategory != null)
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: _parseCategoryColor(selectedFeeCategory.color),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: CategoryIconWidget(
+                        iconString: selectedFeeCategory.icon,
+                        size: 15,
+                        color: primaryText,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.account_balance_outlined,
+                      color: AppColors.primaryGold.withValues(alpha: 0.8),
+                      size: 20,
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      selectedFeeCategory?.name ?? 'Admin Bank',
+                      style: TextStyle(color: primaryText, fontSize: 15),
+                    ),
+                  ),
+                  Icon(Icons.expand_more, color: hintColor),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Color _typeAccent(TransactionType type, bool isLight) {
+    switch (type) {
+      case TransactionType.income:
+        return isLight ? AppColors.successLight : const Color(0xFF34D399);
+      case TransactionType.expense:
+        return isLight ? AppColors.errorLight : const Color(0xFFFB7185);
+      case TransactionType.transfer:
+        return isLight ? AppColors.infoLight : const Color(0xFF60A5FA);
+      default:
+        return isLight ? AppColors.primaryGoldTextLight : AppColors.primaryGold;
     }
   }
 
@@ -452,6 +770,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
       
       // Update state for next time
 
+      int? savedId;
       final transactionCompanion = TransactionsCompanion(
         profileId: ref.read(activeProfileIdProvider) != null ? drift.Value(ref.read(activeProfileIdProvider)!) : const drift.Value.absent(),
         accountId: drift.Value(_selectedAccountId!),
@@ -470,15 +789,41 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
       if (widget.transactionId != null) {
         // Update existing transaction
         await dao.updateTransaction(widget.transactionId!, transactionCompanion);
+        savedId = widget.transactionId;
       } else {
         // Insert new transaction
         if (transactionCompanion.profileId.present) {
-           await dao.insertTransaction(transactionCompanion);
+           final txProfileId = transactionCompanion.profileId.value;
+           final txDate = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day, _selectedTime.hour, _selectedTime.minute);
+           savedId = await dao.insertTransaction(transactionCompanion);
+
+           // Optional Transfer Fee: creates a paired expense record
+           if (_selectedType == TransactionType.transfer && _transferFee > 0) {
+             final feeCatId = await _resolveOrCreateTransferFeeCategory(txProfileId);
+             await _persistTransferFeeCategory(txProfileId, feeCatId);
+             final trans = ref.read(translationsProvider);
+             final transferTitle = _titleController.text.trim();
+             await dao.insertTransaction(
+               TransactionsCompanion(
+                 profileId: drift.Value(txProfileId),
+                 accountId: drift.Value(_selectedAccountId!),
+                 categoryId: drift.Value(feeCatId),
+                 type: const drift.Value(TransactionType.expense),
+                 amount: drift.Value(_transferFee),
+                 date: drift.Value(txDate),
+                 title: drift.Value(trans.entryTransferFee),
+                 note: transferTitle.isNotEmpty
+                     ? drift.Value(transferTitle)
+                     : const drift.Value.absent(),
+                 createdAt: drift.Value(DateTime.now()),
+               ),
+             );
+           }
+
            // TODO: Ideally only fire on the first ever transaction (count == 0
            // before insert). For now fires on every new transaction save.
            AnalyticsService.trackFirstTransactionAdded();
-           final insertedProfileId = transactionCompanion.profileId.value;
-           final txCount = await dao.countAllTransactions(insertedProfileId);
+           final txCount = await dao.countAllTransactions(txProfileId);
            if (txCount >= 10) AnalyticsService.trackTenTransactionsAdded();
         } else {
            if (mounted) {
@@ -492,6 +837,12 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
       }
       
       if (mounted) {
+        // Let the list flash the row that was just created / edited.
+        if (savedId != null) {
+          ref.read(transactionHighlightProvider.notifier).state =
+              TransactionHighlight(id: savedId, at: DateTime.now());
+        }
+        HapticFeedback.mediumImpact();
         navigator.pop();
       }
     } catch (e) {
@@ -736,45 +1087,23 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
   }
 
   Future<void> _addNote() async {
-    final themeModeNote = AppThemeProvider.of(context);
-    final isLightNote = themeModeNote == AppThemeMode.light || (themeModeNote == AppThemeMode.system && MediaQuery.platformBrightnessOf(context) == Brightness.light);
-    final isDefaultNote = themeModeNote == AppThemeMode.defaultTheme;
-    final result = await showDialog<String>(
+    final trans = ref.read(translationsProvider);
+    final result = await showModalBottomSheet<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: isDefaultNote ? const Color(0xFF1A1410) : isLightNote ? const Color(0xFFF8FAFC) : const Color(0xFF111111),
-        title: Text('Add Note', style: TextStyle(color: isLightNote ? AppColors.textPrimaryLight : Colors.white)),
-        content: TextField(
-          controller: _noteController,
-          autofocus: true,
-          style: TextStyle(color: isLightNote ? AppColors.textPrimaryLight : Colors.white),
-          decoration: InputDecoration(
-            hintText: 'Enter note...',
-            hintStyle: TextStyle(color: isLightNote ? const Color(0xFF94A3B8) : Colors.white.withValues(alpha: 0.4)),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: isLightNote ? Colors.black.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.2)),
-            ),
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: AppColors.primaryGold),
-            ),
-          ),
-          maxLines: 3,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: TextStyle(color: isLightNote ? const Color(0xFF64748B) : Colors.white.withValues(alpha: 0.6))),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, _noteController.text),
-            child: const Text('Save', style: TextStyle(color: AppColors.primaryGold)),
-          ),
-        ],
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _NoteSheet(
+        initial: _noteController.text,
+        title: _noteController.text.isEmpty ? trans.entryAddNote : trans.entryEditNote,
+        hint: trans.entryNoteHint,
+        cancelLabel: trans.cancel,
+        saveLabel: trans.save,
       ),
     );
-    
-    if (result != null) {
-      setState(() {});
+
+    // null = dismissed or cancelled: keep the note exactly as it was.
+    if (result != null && mounted) {
+      setState(() => _noteController.text = result);
     }
   }
 
@@ -1032,6 +1361,67 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
 
     return Scaffold(
       backgroundColor: Colors.transparent, // const Color(0xFF221D10),
+      bottomNavigationBar: StickyActionBar(
+        child: Container(
+          width: double.infinity,
+          height: 58,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryGold.withValues(alpha: 0.28),
+                blurRadius: 20,
+                spreadRadius: 0,
+              ),
+            ],
+          ),
+          child: ElevatedButton(
+            onPressed: _isSaving ? null : _saveTransaction,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryGold,
+              foregroundColor: const Color(0xFF221D10),
+              disabledBackgroundColor: AppColors.primaryGold.withValues(alpha: 0.75),
+              disabledForegroundColor: const Color(0xFF221D10),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(scale: animation, child: child),
+              ),
+              child: _isSaving
+                  ? const SizedBox(
+                      key: ValueKey('saving'),
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF221D10)),
+                      ),
+                    )
+                  : Row(
+                      key: const ValueKey('save'),
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.check_circle, size: 22),
+                        const SizedBox(width: 10),
+                        Text(
+                          trans.entrySaveButton,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
       body: Container(
         decoration: BoxDecoration(
           gradient: AppColors.backgroundGradient(context),
@@ -1095,14 +1485,15 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                     // Amount Input Section
                     Column(
                       children: [
-                        Text(
-                          trans.entryAmount,
+                        AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 220),
                           style: TextStyle(
-                            color: AppColors.primaryGold.withValues(alpha: 0.8),
+                            color: _typeAccent(_selectedType, isLight).withValues(alpha: 0.85),
                             fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                             letterSpacing: 2,
                           ),
+                          child: Text(trans.entryAmount),
                         ),
                         const SizedBox(height: 16),
                         accountsAsync.when(
@@ -1110,7 +1501,10 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                             final prefix = _getCurrencyPrefix(accounts);
                             final currency = _getCurrency(accounts);
                             final showDecimal = ref.watch(showDecimalProvider);
-                            return GestureDetector(
+                            final accent = _typeAccent(_selectedType, isLight);
+                            return PressableScale(
+                              pressedScale: 0.96,
+                              haptic: PressHaptic.light,
                               onTap: () async {
                                 // Dismiss any active keyboard
                                 FocusScope.of(context).unfocus();
@@ -1133,42 +1527,48 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                                   });
                                 }
                               },
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    prefix.trim(),
-                                    style: const TextStyle(
-                                      color: AppColors.primaryGold,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      _amountController.text.isEmpty || _amountController.text == '0'
-                                          ? '0'
-                                          : _amountController.text,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    AnimatedDefaultTextStyle(
+                                      duration: const Duration(milliseconds: 220),
                                       style: TextStyle(
-                                        color: _amountController.text.isEmpty || _amountController.text == '0'
-                                            ? (isLight ? const Color(0xFFCBD5E1) : Colors.white24)
-                                            : (isLight ? AppColors.textPrimaryLight : Colors.white),
-                                        fontSize: 34,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.0,
+                                        color: accent,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
                                       ),
-                                      textAlign: TextAlign.center,
+                                      child: Text(prefix.trim()),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Icon(
-                                    Icons.calculate_outlined,
-                                    color: AppColors.primaryGold.withValues(alpha: 0.5),
-                                    size: 24,
-                                  ),
-                                ],
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: _AnimatedAmount(
+                                          value: double.tryParse(_rawAmount) ?? 0.0,
+                                          currency: currency,
+                                          showDecimal: showDecimal,
+                                          style: TextStyle(
+                                            color: (double.tryParse(_rawAmount) ?? 0.0) == 0
+                                                ? (isLight ? const Color(0xFFCBD5E1) : Colors.white24)
+                                                : (isLight ? AppColors.textPrimaryLight : Colors.white),
+                                            fontSize: 34,
+                                            fontWeight: FontWeight.w800,
+                                            height: 1.0,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      Icons.calculate_outlined,
+                                      color: accent.withValues(alpha: 0.65),
+                                      size: 24,
+                                    ),
+                                  ],
+                                ),
                               ),
                             );
                           },
@@ -1201,6 +1601,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                         labels: [trans.entryTypeIncome, trans.entryTypeExpense, trans.entryTypeTransfer],
                         onChanged: _switchType,
                         highlightValue: TransactionType.expense,
+                        accentColorBuilder: (t) => _typeAccent(t, isLight),
                       ),
                     ),
 
@@ -1211,13 +1612,19 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                     const SizedBox(height: 20),
 
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
                       transitionBuilder: (child, animation) {
                         return FadeTransition(
                           opacity: animation,
-                          child: child,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.02),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
                         );
                       },
                       child: Column(
@@ -1583,6 +1990,15 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                                       isToAccount: true,
                                       label: trans.entryToAccount,
                                     ),
+                                    if (widget.transactionId == null) ...[
+                                      const SizedBox(height: 16),
+                                      _buildTransferFeeSection(
+                                        context: context,
+                                        accounts: accounts,
+                                        categories: categoriesAsync.valueOrNull ?? const [],
+                                        isLight: isLight,
+                                      ),
+                                    ],
                                   ],
                                 ],
                               );
@@ -1716,50 +2132,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                               photoPath: _receiptPhotoPath,
                             ),
 
-                          const SizedBox(height: 32),
-
-                          // Save Button
-                          Container(
-                            width: double.infinity,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primaryGold.withValues(alpha: 0.3),
-                                  blurRadius: 30,
-                                  spreadRadius: 0,
-                                ),
-                              ],
-                            ),
-                            child: ElevatedButton(
-                              onPressed: _saveTransaction,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryGold,
-                                foregroundColor: const Color(0xFF221D10),
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.check_circle, size: 24),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    trans.entrySaveButton,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          SizedBox(height: math.max(24, MediaQuery.of(context).viewPadding.bottom)),
+                          const SizedBox(height: 24),
                         ],
                       ),
                     ),
@@ -1946,7 +2319,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
 
       // Push new entry screen pre-filled with current data, date reset to today
       navigator.pushReplacement(
-        MaterialPageRoute(
+        AppRoutes.modal(
           builder: (_) => TransactionEntryScreen(
             initialType: _selectedType,
             initialAccountId: _selectedAccountId,
@@ -2299,6 +2672,209 @@ class _RecurringFrequencyDialogState extends State<_RecurringFrequencyDialog> {
                       'Confirm',
                       style: TextStyle(
                         color: Color(0xFF1A1410),
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows the amount and counts up / down to a new value when it changes
+/// (e.g. after the calculator closes) instead of snapping.
+class _AnimatedAmount extends StatelessWidget {
+  final double value;
+  final Currency currency;
+  final bool showDecimal;
+  final TextStyle style;
+
+  const _AnimatedAmount({
+    required this.value,
+    required this.currency,
+    required this.showDecimal,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: value),
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) => Text(
+        Formatters.formatCurrency(v, currency: currency, showDecimal: showDecimal),
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        style: style.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet for the transaction note. Edits a private copy so cancelling
+/// or swiping the sheet away leaves the existing note untouched.
+class _NoteSheet extends StatefulWidget {
+  final String initial;
+  final String title;
+  final String hint;
+  final String cancelLabel;
+  final String saveLabel;
+
+  const _NoteSheet({
+    required this.initial,
+    required this.title,
+    required this.hint,
+    required this.cancelLabel,
+    required this.saveLabel,
+  });
+
+  @override
+  State<_NoteSheet> createState() => _NoteSheetState();
+}
+
+class _NoteSheetState extends State<_NoteSheet> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final themeMode = AppThemeProvider.of(context);
+    final isLight = AppThemeProvider.isLightMode(context);
+    final isDefault = themeMode == AppThemeMode.defaultTheme;
+    final bg = isDefault
+        ? const Color(0xFF1A1A2E)
+        : isLight
+            ? const Color(0xFFF8FAFC)
+            : const Color(0xFF0A0A0A);
+    final textColor = isLight ? AppColors.textPrimaryLight : Colors.white;
+    final muted = isLight
+        ? const Color(0xFF64748B)
+        : Colors.white.withValues(alpha: 0.6);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          math.max(16, MediaQuery.of(context).viewPadding.bottom + 8),
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isLight
+                      ? Colors.black.withValues(alpha: 0.15)
+                      : Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              widget.title,
+              style: TextStyle(
+                color: textColor,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              decoration: BoxDecoration(
+                color: isLight
+                    ? Colors.black.withValues(alpha: 0.04)
+                    : Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isLight
+                      ? Colors.black.withValues(alpha: 0.12)
+                      : Colors.white.withValues(alpha: 0.15),
+                ),
+              ),
+              child: TextField(
+                controller: _controller,
+                autofocus: true,
+                minLines: 3,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                style: TextStyle(color: textColor, fontSize: 15),
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: widget.hint,
+                  hintStyle: TextStyle(
+                    color: isLight
+                        ? const Color(0xFF94A3B8)
+                        : Colors.white.withValues(alpha: 0.4),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      widget.cancelLabel,
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context, _controller.text),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: AppColors.primaryGold,
+                      foregroundColor: const Color(0xFF1A1410),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      widget.saveLabel,
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                       ),

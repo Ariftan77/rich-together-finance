@@ -76,7 +76,7 @@ class _RecurringListScreenState extends ConsumerState<RecurringListScreen> {
                     Text(
                       trans.recurringTitle,
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimary,
                       ),
                     ),
                   ],
@@ -89,9 +89,15 @@ class _RecurringListScreenState extends ConsumerState<RecurringListScreen> {
                 child: Container(
                   height: 44,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.07),
+                    color: isLight
+                        ? Colors.black.withValues(alpha: 0.05)
+                        : Colors.white.withValues(alpha: 0.07),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                    border: Border.all(
+                      color: isLight
+                          ? Colors.black.withValues(alpha: 0.10)
+                          : Colors.white.withValues(alpha: 0.12),
+                    ),
                   ),
                   child: TextField(
                     controller: _searchController,
@@ -244,10 +250,14 @@ class _RecurringListScreenState extends ConsumerState<RecurringListScreen> {
                                                 Container(
                                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                   decoration: BoxDecoration(
-                                                    color: Colors.white.withValues(alpha: 0.1),
+                                                    color: isLight
+                                                        ? Colors.black.withValues(alpha: 0.06)
+                                                        : Colors.white.withValues(alpha: 0.1),
                                                     borderRadius: BorderRadius.circular(6),
                                                     border: Border.all(
-                                                      color: Colors.white.withValues(alpha: 0.2),
+                                                      color: isLight
+                                                          ? Colors.black.withValues(alpha: 0.12)
+                                                          : Colors.white.withValues(alpha: 0.2),
                                                     ),
                                                   ),
                                                   child: Text(

@@ -14,6 +14,7 @@ import '../../../../shared/theme/colors.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../shared/widgets/glass_input.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/sticky_action_bar.dart';
 import '../../../../shared/widgets/currency_picker_field.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/calculator_bottom_sheet.dart';
@@ -385,6 +386,14 @@ class _AccountEntryScreenState extends ConsumerState<AccountEntryScreen> {
         Scaffold(
           backgroundColor: Colors.transparent,
           extendBodyBehindAppBar: true,
+          bottomNavigationBar: StickyActionBar(
+            child: GlassButton(
+              text: ref.watch(translationsProvider).accountSave,
+              isFullWidth: true,
+              size: GlassButtonSize.large,
+              onPressed: _saveAccount,
+            ),
+          ),
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
@@ -601,14 +610,7 @@ class _AccountEntryScreenState extends ConsumerState<AccountEntryScreen> {
                         const SizedBox(height: 24),
                         _buildBillingCycleSection(isDarkMode),
                       ],
-                      const SizedBox(height: 16),
-                      GlassButton(
-                        text: ref.watch(translationsProvider).accountSave,
-                        isFullWidth: true,
-                        size: GlassButtonSize.large,
-                        onPressed: _saveAccount,
-                      ),
-                      SizedBox(height: math.max(24, MediaQuery.of(context).viewPadding.bottom)),
+                      const SizedBox(height: 24),
                     ],
                     if (!isEditing) ...[
                       const SizedBox(height: 24),
@@ -691,14 +693,7 @@ class _AccountEntryScreenState extends ConsumerState<AccountEntryScreen> {
                         const SizedBox(height: 24),
                         _buildBillingCycleSection(isDarkMode),
                       ],
-                      const SizedBox(height: 32),
-                      GlassButton(
-                        text: ref.watch(translationsProvider).accountSave,
-                        isFullWidth: true,
-                        size: GlassButtonSize.large,
-                        onPressed: _saveAccount,
-                      ),
-                      SizedBox(height: math.max(24, MediaQuery.of(context).viewPadding.bottom)),
+                      const SizedBox(height: 24),
                     ],
                   ],
                 ),

@@ -78,6 +78,15 @@ abstract class AppTranslations {
   String get entrySelectAccount;
   String get entryAddNote;
   String get entryEditNote;
+  String get txnActionDuplicate;
+  String get txnDeleteConfirmTitle;
+  String get txnDeleteConfirmBody;
+  String get txnDeleted;
+  String get txnDeleteFailed;
+  String get entryTransferFee;
+  String get entryTransferFeeHint;
+  String get entryTransferFeeCategory;
+  String get entryTransferFeeCategoryHint;
   
   // Transaction Feedback
   String transactionCreated(String amount);

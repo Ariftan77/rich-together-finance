@@ -3,6 +3,7 @@ import '../theme/app_theme_mode.dart';
 import '../theme/colors.dart';
 import '../theme/theme_provider_widget.dart';
 import 'glass_card.dart';
+import 'pressable_scale.dart';
 
 enum GlassButtonSize { small, medium, large }
 
@@ -98,7 +99,7 @@ class GlassButton extends StatelessWidget {
     }
 
     if (isFullWidth) {
-      content = Center(child: content);
+      content = Center(widthFactor: 1.0, heightFactor: 1.0, child: content);
     }
 
     // Determine the accessibility label: prefer the explicit text, fall back to
@@ -109,7 +110,10 @@ class GlassButton extends StatelessWidget {
       button: true,
       enabled: !isLoading,
       label: isLoading ? '${semanticLabel ?? 'Button'}, loading' : semanticLabel,
-      child: GestureDetector(
+      child: PressableScale(
+        enabled: !isLoading,
+        pressedScale: 0.96,
+        haptic: PressHaptic.light,
         onTap: isLoading ? null : onPressed,
         child: GlassCard(
           borderRadius: 32, // More rounded for buttons
