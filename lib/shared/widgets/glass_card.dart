@@ -83,7 +83,12 @@ class GlassCard extends ConsumerWidget {
               ]
             : [],
       ),
-      child: child,
+      // Paint tile backgrounds and ink above the card's decoration.
+      child: Material(
+        type: MaterialType.transparency,
+        textStyle: DefaultTextStyle.of(context).style,
+        child: child,
+      ),
     );
 
     // Only pay the press-animation overhead when interactive callbacks exist.
