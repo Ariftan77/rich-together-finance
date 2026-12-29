@@ -1814,12 +1814,11 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                                 // Categories loaded
 
                                 // Convert TransactionType to CategoryType
-                                CategoryType? categoryType;
-                                if (_selectedType == TransactionType.income) {
-                                  categoryType = CategoryType.income;
-                                } else if (_selectedType == TransactionType.expense) {
-                                  categoryType = CategoryType.expense;
-                                }
+                                final categoryType = switch (_selectedType) {
+                                  TransactionType.income => CategoryType.income,
+                                  TransactionType.expense => CategoryType.expense,
+                                  _ => null,
+                                };
 
                                 final filteredCategories = categoryType != null
                                     ? categories.where((c) => c.type == categoryType).toList()

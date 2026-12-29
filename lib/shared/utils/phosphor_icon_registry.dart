@@ -1,4 +1,5 @@
-import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import 'package:flutter/widgets.dart' show IconData;
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// Curated finance-relevant icon groups for quick access.
 const Map<String, List<String>> phosphorCuratedGroups = {
@@ -43,8 +44,8 @@ const Map<String, List<String>> phosphorAlphaGroups = {
   'Y': ['yarn', 'yinYang', 'youtubeLogo'],
 };
 
-/// Maps string keys to PhosphorIconData (fill style).
-final Map<String, PhosphorIconData> phosphorIconMap = {
+/// Maps string keys to IconData (fill style).
+final Map<String, IconData> phosphorIconMap = {
   'acorn': PhosphorIconsFill.acorn,
   'addressBook': PhosphorIconsFill.addressBook,
   'addressBookTabs': PhosphorIconsFill.addressBookTabs,
@@ -1114,7 +1115,7 @@ final Map<String, PhosphorIconData> phosphorIconMap = {
   'pi': PhosphorIconsFill.pi,
   'pianoKeys': PhosphorIconsFill.pianoKeys,
   'picnicTable': PhosphorIconsFill.picnicTable,
-  'pictureInpicture': PhosphorIconsFill.pictureInPicture,
+  'pictureInpicture': PhosphorIconsFill.pictureInpicture,
   'piggyBank': PhosphorIconsFill.piggyBank,
   'pill': PhosphorIconsFill.pill,
   'pingPong': PhosphorIconsFill.pingPong,

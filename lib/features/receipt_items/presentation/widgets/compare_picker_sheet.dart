@@ -156,41 +156,44 @@ class _ComparePickerSheetState extends ConsumerState<_ComparePickerSheet> {
               ),
             ),
             Expanded(
-              child: ListView.builder(
-                itemCount: options.length,
-                itemBuilder: (_, i) {
-                  final item = options[i].item;
-                  final checked = _selected.contains(item.id);
-                  final enabled = checked || !full;
-                  return CheckboxListTile(
-                    key: Key('compare-option-${item.id}'),
-                    value: checked,
-                    activeColor: gold,
-                    checkColor: AppColors.themed3(
-                      context,
-                      defaultTheme: AppColors.bgDarkEnd,
-                      dark: AppColors.surfaceDark,
-                      light: AppColors.surfaceLight,
-                    ),
-                    side: BorderSide(color: muted),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: Text(
-                      item.name,
-                      style: TextStyle(color: enabled ? text : muted),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onChanged: enabled
-                        ? (v) => setState(() {
-                            if (v == true) {
-                              _selected.add(item.id);
-                            } else {
-                              _selected.remove(item.id);
-                            }
-                          })
-                        : null,
-                  );
-                },
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListView.builder(
+                  itemCount: options.length,
+                  itemBuilder: (_, i) {
+                    final item = options[i].item;
+                    final checked = _selected.contains(item.id);
+                    final enabled = checked || !full;
+                    return CheckboxListTile(
+                      key: Key('compare-option-${item.id}'),
+                      value: checked,
+                      activeColor: gold,
+                      checkColor: AppColors.themed3(
+                        context,
+                        defaultTheme: AppColors.bgDarkEnd,
+                        dark: AppColors.surfaceDark,
+                        light: AppColors.surfaceLight,
+                      ),
+                      side: BorderSide(color: muted),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        item.name,
+                        style: TextStyle(color: enabled ? text : muted),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onChanged: enabled
+                          ? (v) => setState(() {
+                              if (v == true) {
+                                _selected.add(item.id);
+                              } else {
+                                _selected.remove(item.id);
+                              }
+                            })
+                          : null,
+                    );
+                  },
+                ),
               ),
             ),
           ],
