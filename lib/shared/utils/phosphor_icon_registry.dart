@@ -1,4 +1,4 @@
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 /// Curated finance-relevant icon groups for quick access.
 const Map<String, List<String>> phosphorCuratedGroups = {
@@ -1114,7 +1114,7 @@ final Map<String, PhosphorIconData> phosphorIconMap = {
   'pi': PhosphorIconsFill.pi,
   'pianoKeys': PhosphorIconsFill.pianoKeys,
   'picnicTable': PhosphorIconsFill.picnicTable,
-  'pictureInpicture': PhosphorIconsFill.pictureInpicture,
+  'pictureInpicture': PhosphorIconsFill.pictureInPicture,
   'piggyBank': PhosphorIconsFill.piggyBank,
   'pill': PhosphorIconsFill.pill,
   'pingPong': PhosphorIconsFill.pingPong,

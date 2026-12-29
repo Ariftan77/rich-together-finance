@@ -1866,14 +1866,15 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                                               },
                                               onAddNew: (searchText) async {
                                                 // Safety check for category type
-                                                if (categoryType == null) return;
+                                                final type = categoryType;
+                                                if (type == null) return;
 
                                                 // Direct create if search text is provided
                                                 final name = searchText.trim();
 
                                                 if (name.isNotEmpty) {
                                                   // Direct creation path
-                                                  await _createNewCategory(name, categoryType);
+                                                  await _createNewCategory(name, type);
                                                 } else {
                                                   // Fallback to dialog if no text entered
                                                   // Use parent 'context', not the disposed 'modalContext'
@@ -1885,7 +1886,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                                                   final result = await showDialog<Map<String, dynamic>>(
                                                     context: context,
                                                     builder: (context) => AddCategoryDialog(
-                                                      type: categoryType!,
+                                                      type: type,
                                                       initialName: '',
                                                     ),
                                                   );
@@ -1897,7 +1898,7 @@ class _TransactionEntryScreenState extends ConsumerState<TransactionEntryScreen>
                                                   if (result != null && result['name'] != null) {
                                                     await _createNewCategory(
                                                       result['name'] as String,
-                                                      categoryType,
+                                                      type,
                                                       icon: result['icon'] as String?,
                                                       color: result['color'] as String?,
                                                     );
