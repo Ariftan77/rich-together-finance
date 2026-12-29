@@ -16,6 +16,7 @@ import '../../data/receipt_data_wipe.dart';
 import '../../data/receipt_photo_store.dart';
 import '../../data/receipt_scan_service.dart';
 import '../../data/scan_consent_store.dart';
+import '../screens/receipt_camera_screen.dart';
 
 export '../../../../core/providers/service_providers.dart'
     show receiptScanFlagProvider;
@@ -61,7 +62,15 @@ final scanPremiumGateProvider =
   },
 );
 
-/// Opens the camera or gallery; null when the user cancels.
+/// Opens the in-app rear camera screen; null when the user cancels.
+final receiptCameraCaptureProvider =
+    Provider<Future<XFile?> Function(BuildContext)>(
+  (ref) => (context) => Navigator.of(context).push<XFile>(
+    MaterialPageRoute(builder: (_) => const ReceiptCameraScreen()),
+  ),
+);
+
+/// Opens the gallery picker; null when the user cancels.
 final receiptImagePickerProvider = Provider<Future<XFile?> Function(ImageSource)>(
   (ref) => (source) => ImagePicker().pickImage(source: source),
 );

@@ -95,6 +95,7 @@ dependencies:
   timezone: ^0.10.1
   image_picker: ^1.2.4
   flutter_image_compress: ^2.5.1
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:

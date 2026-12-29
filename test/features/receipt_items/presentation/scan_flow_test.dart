@@ -167,6 +167,9 @@ void main() {
           receiptScanServiceProvider.overrideWithValue(
             ReceiptScanService(invoke: invoke),
           ),
+          receiptCameraCaptureProvider.overrideWithValue(
+            (_) async => XFile('receipt.jpg'),
+          ),
           receiptImagePickerProvider.overrideWithValue(
             (_) async => XFile('receipt.jpg'),
           ),

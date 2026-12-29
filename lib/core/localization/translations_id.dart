@@ -1083,6 +1083,8 @@ class AppTranslationsId implements AppTranslations {
   @override String get scanErrorProvider => 'Terjadi kesalahan saat membaca struk. Silakan coba lagi.';
   @override String get scanErrorBadRequest => 'Foto ini tidak dapat dikirim. Coba foto lain.';
   @override String get scanErrorImage => 'Foto ini tidak dapat dibuka. Coba foto lain.';
+  @override String get scanCameraPermissionDenied => 'Izin kamera diperlukan untuk memotret struk. Silakan aktifkan di Pengaturan.';
+  @override String get scanCameraUnavailable => 'Kamera tidak dapat dibuka. Coba lagi atau pilih foto dari galeri.';
   @override String get reviewTitle => 'Periksa struk';
   @override String get reviewDate => 'Tanggal';
   @override String get reviewDateUnusual => 'Tanggal ini tampak tidak wajar. Periksa sebelum menyimpan.';

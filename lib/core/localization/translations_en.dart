@@ -1081,6 +1081,8 @@ class AppTranslationsEn implements AppTranslations {
   @override String get scanErrorProvider => 'Something went wrong while reading the receipt. Please try again.';
   @override String get scanErrorBadRequest => 'This photo couldn\'t be sent. Try another photo.';
   @override String get scanErrorImage => 'This photo couldn\'t be opened. Try another photo.';
+  @override String get scanCameraPermissionDenied => 'Camera access is needed to take a receipt photo. Please allow it in Settings.';
+  @override String get scanCameraUnavailable => 'Couldn\'t open the camera. Please try again or choose a photo from gallery.';
   @override String get reviewTitle => 'Review receipt';
   @override String get reviewDate => 'Date';
   @override String get reviewDateUnusual => 'This date looks unusual. Check it before saving.';

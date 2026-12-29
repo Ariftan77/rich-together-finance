@@ -17,6 +17,7 @@ import '../../../../core/services/analytics_service.dart';
 import '../../../../shared/theme/colors.dart';
 import '../../../../shared/widgets/glass_button.dart';
 import '../../../../shared/widgets/glass_card.dart';
+import '../../../../shared/widgets/richer_logo_loader.dart';
 import '../../data/receipt_scan_service.dart';
 import '../../domain/receipt_parsing.dart';
 import '../providers/receipt_providers.dart';
@@ -160,7 +161,9 @@ class _ScanReceiptScreenState extends ConsumerState<ScanReceiptScreen> {
   Future<void> _pick(ImageSource source) async {
     final XFile? file;
     try {
-      file = await ref.read(receiptImagePickerProvider)(source);
+      file = source == ImageSource.camera
+          ? await ref.read(receiptCameraCaptureProvider)(context)
+          : await ref.read(receiptImagePickerProvider)(source);
     } catch (_) {
       if (mounted) _failImage();
       return;
@@ -597,12 +600,5 @@ class _Spinner extends StatelessWidget {
   const _Spinner();
 
   @override
-  Widget build(BuildContext context) => CircularProgressIndicator(
-    color: AppColors.themed3(
-      context,
-      defaultTheme: AppColors.primaryGold,
-      dark: AppColors.primaryGold,
-      light: AppColors.primaryGoldTextLight,
-    ),
-  );
+  Widget build(BuildContext context) => const RicherLogoLoader(size: 84);
 }

@@ -1056,6 +1056,8 @@ abstract class AppTranslations {
   String get scanErrorProvider;
   String get scanErrorBadRequest;
   String get scanErrorImage;
+  String get scanCameraPermissionDenied;
+  String get scanCameraUnavailable;
   String get reviewTitle;
   String get reviewDate;
   String get reviewDateUnusual;

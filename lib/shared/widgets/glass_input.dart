@@ -55,6 +55,7 @@ class GlassInput extends StatelessWidget {
     final Color iconColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondary;
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GlassCard(
